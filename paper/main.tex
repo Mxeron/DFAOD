@@ -1,0 +1,1162 @@
+% !TeX program = pdflatex
+\documentclass[final,3p,times]{elsarticle}
+%\documentclass[preprint,review,12pt,times]{elsarticle}
+%\documentclass[authoryear,preprint,review,12pt,numbers,sort&compress]{elsarticle}
+%\documentclass[authoryear,final,5p,times,twocolumn]{elsarticle}
+%\usepackage{hyperref}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{diagbox}
+\usepackage{epsfig}
+\usepackage{amssymb}
+\usepackage{mathrsfs}
+\usepackage{bm}
+\usepackage{color}
+\usepackage{amsmath}
+\usepackage{mathrsfs}
+%\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage[linesnumbered,ruled]{algorithm2e}
+%\usepackage{algpseudocode}
+\renewcommand{\algorithmicrequire}{\textbf{Input:}}
+\renewcommand{\algorithmicensure}{\textbf{Output:}}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{subfigure}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{epstopdf}
+
+\usepackage{lineno}
+\usepackage{ntheorem}
+
+\biboptions{numbers,sort&compress}
+\graphicspath{{figures/}}
+
+%\usepackage[round,authoryear]{natbib}
+
+\usepackage{threeparttable}
+\newcommand{\tabincell}[2]{\begin{tabular}{@{}#1@{}}#2\end{tabular}}
+\usepackage{caption2}
+\renewcommand{\captionlabeldelim}{.}
+\renewcommand{\figurename}{Fig.}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newtheorem*{proof}{Proof:}
+\newtheorem{example}{Example}
+\newtheorem{property}{Property}
+
+\geometry{top=3cm,bottom=3cm}
+
+% \journal{Fuzzy Sets and Systems}
+\journal{Information Sciences}
+
+\begin{document}
+\begin{frontmatter}
+
+\title{Exploring Distribution-Aware Fuzzy Approximation for Outlier Detection}
+
+\author[adr1]{Xinyu Su}
+\author[adr1]{Zheng Li}
+\author[adr1]{Tianxi Huang\corref{cor1}}
+\ead{huang\_tianxi@163.com}
+\author[adr2]{Wei Huang}
+\author[adr3]{Hongmei Chen}
+\author[adr4]{Zhong Yuan}
+
+\cortext[cor1]{Corresponding author}
+
+\address[adr1]{College of Computer Science, Sichuan University, Chengdu 610065, China}
+\address[adr2]{College of Computer and Data Science, Fuzhou University, Fuzhou, 350108, China}
+\address[adr3]{School of Computing and Artificial Intelligence, Southwest Jiaotong University, Chengdu 611756, China}
+\address[adr4]{School of Artificial Intelligence, Sichuan University, Chengdu 611756, China}
+
+
+
+\begin{abstract}
+Fuzzy rough set model-based outlier detectors excel at mining data uncertainty{, yet two key limitations often arise. First, fuzzy relations based solely on pairwise distances assign identical similarity to equally spaced pairs even when they lie in different magnitude regions of an attribute domain, thereby neglecting the global positional context of objects across each attribute domain. Second, reliance on a fine-grained, per-sample processing paradigm incurs high computational overhead and sensitivity to noise.}
+Targeting these limitations, we propose the Distribution-aware Fuzzy Approximation-based Outlier Detector (DFAOD).
+{DFAOD first represents the dataset using granular-balls and derives a distribution-aware granular-ball relation from ridge-regularized linear reconstruction on granular-ball centers. Under per-attribute instantiation, this relation simplifies to a globally normalized center-magnitude product, capturing the global positional context of granular-ball centers along each attribute. By fusing this relation with distance-based granular-ball fuzzy relations via fuzzy union, DFAOD preserves all distance similarities at or above the similarity threshold while supplementing truncated zero entries with the normalized center-magnitude product, establishing granular-ball fused fuzzy relations and the Distribution-aware Granular-ball Fuzzy Rough Set (DGFRS) model. This dual-relation model jointly characterizes pairwise geometric proximity and global positional context while reducing computational overhead relative to sample-level fuzzy rough processing.}
+Finally, DFAOD computes granular-ball outlier scores through weighted fusion of distribution-aware fuzzy approximations and maps these scores to individual samples within each granular-ball to determine their outlier degrees.
+{Extensive experiments on 20 real-world datasets validate the effectiveness and competitive performance of DFAOD across diverse data characteristics.}
+The source code and datasets are publicly available at \href{https://github.com/Mxeron/DFAOD}{https://github.com/Mxeron/DFAOD}.
+\end{abstract}
+\begin{keyword}
+Granular computing, Fuzzy rough sets, Granular-ball computing, Outlier detection
+\end{keyword}
+\end{frontmatter}
+%\linenumbers
+\section{Introduction}
+Outlier detection, a critical task in data mining and machine learning, aims to identify rare instances that deviate significantly from the majority of data, and it has been extensively studied \cite{su2024detecting,li2023incomplete,aydin2023boundary}. Due to the scarcity and high cost of obtaining labeled data in real-world scenarios, unsupervised outlier detection has garnered substantial attention and research. 
+Fuzzy Rough Set (FRS) model, an effective framework for handling uncertainty in data, combines the strengths of fuzzy sets and rough sets to model imprecise and ambiguous information. By leveraging multiple uncertainty measures, such as fuzzy information entropy and approximations, the FRS model has demonstrated strong effectiveness in outlier detection, enabling satisfactory identification of outliers in complex datasets without requiring label information \cite{yuan2021outlier, yuan2023mfgad, su2026fuzzy, su2026outlier}.
+
+Traditional outlier detection methods include statistical-based, distance-based, and density-based methods, each employing distinct mechanisms to identify outliers. 
+Statistical-based methods \cite{aydin2023boundary,hido2011statistical}  model various statistical properties of datasets, detecting outliers as samples that significantly deviate from normal statistical patterns. However, these methods often assume specific distributions, rendering them ineffective for datasets with complex distributions. 
+Distance-based methods \cite{zhang2009new,sugiyama2013rapid} utilize various distance metrics, such as Euclidean distance, to identify outliers as points distant from their neighbors. Yet, they require computing pairwise distances, leading to low efficiency, sensitivity to noise, and failure to capture global patterns. 
+Density-based methods \cite{su2025identifying,yuan2024dfno} evaluate local density variations, marking points in low-density regions as outliers. However, they share the limitations of distance-based methods and may overlook subtle outliers in datasets with varying densities.
+In recent years, deep learning-based methods \cite{ruff2018deep,xu2023deep}, such as autoencoders and generative adversarial networks, have emerged, learning complex data representations to detect outliers deviating from learned patterns. However, these methods require large datasets, are computationally intensive, and often lack interpretability.
+FRS model-based methods first compute fuzzy relation matrices for samples across different attribute subsets or attribute sequences, granulating the dataset into multiple fuzzy information granules to handle data uncertainty. Subsequently, various uncertainty measures are employed to quantify the outlierness of samples. 
+In recent years, numerous FRS model-based methods have been proposed \cite{cai2025prototype,yuan2023anomaly,chen2024consistency,yuan2021outlier}. However, these methods typically rely on a fine-grained, per-sample processing paradigm, requiring $O(n^2)$ time complexity (where $n$ is the number of samples) to construct fuzzy relation matrices and making them sensitive to noise.
+
+Granular-Ball Computing (GBC) \cite{xia2023granular,xia2019granular}, an efficient, robust, and adaptive granular representation and computation method, employs granular-balls to cover and represent the original dataset, providing a viable granule-based processing paradigm for existing methods.
+GBC offers a significant and effective tool for enhancing the outlier detection performance of FRS model-based methods. 
+Su et al. \cite{su2024detecting} first integrated GBC with FRS model to address the aforementioned limitations, improving efficiency and robustness. 
+Building on this, Gao et al. \cite{gao2025fuzzy} further advanced the method by exploring FRS model-based outlier detection from the perspective of multi-scale granular-balls for the first time. Zhang et al. \cite{zhang2025fuzzy} developed an FRS model-based outlier detection method within a two-layer granular-ball space, mitigating severe data loss and enhancing detection performance.
+Together, these methods adopt granular-balls as the fundamental processing units and construct granular-ball-based fuzzy relations or approximation structures to improve detection efficiency and effectiveness.
+
+
+{However, existing FRS model-based outlier detection methods improved with GBC primarily rely on relations based solely on pairwise distances between granular-balls. Because such relations depend only on relative pairwise differences, they assign identical similarity to equally spaced granular-ball pairs even when those pairs lie in different magnitude regions of an attribute domain, thereby neglecting the global positional context of granular-ball centers across each attribute domain.}
+{Motivated by the Linear Reconstruction Measure (LRM) \cite{zhang2014linear,qiu2024robust}, we formulate ridge-regularized linear reconstruction on granular-ball centers to construct a complementary relation source. When instantiated on each individual attribute to support per-attribute fuzzy information granulation, the LRM solution simplifies to a globally normalized center-magnitude product relation. Although this single-attribute instantiation captures no additional reconstruction-dependency information beyond this normalized center-product form, as analyzed in Section~\ref{sec_DFAOD}, fusing it with the distance-based relation via fuzzy union preserves all distance similarities at or above the threshold while supplementing truncated zero entries with the normalized center-magnitude product.}
+
+To clarify the novelty of DFAOD and position it with respect to the most closely related granular-ball outlier detectors \cite{su2024detecting,su2025fusing,su2025gbnod,su2026natural}, we compare their granularity modeling strategies, relation construction strategies, scoring rules, and time complexities in Table~\ref{tab_component_comparison}. GBFRD \cite{su2024detecting} constructs distance-based granular-ball fuzzy relations and evaluates outlier evidence through granular-ball fuzzy approximation accuracy. MGBOD \cite{su2025fusing} organizes granular-ball fuzzy information using attribute simplification and complication sequences and fuses the evidence provided by the resulting granular structures. GBNOD \cite{su2025gbnod} constructs attribute-wise granular-ball neighborhoods and combines their neighborhood outlier degrees using entropy-based weights. NGOD \cite{su2026natural} constructs multi-granularity local distribution-aware fuzzy relations and employs natural-neighbor fuzzy approximations to characterize local outlier evidence. {DFAOD derives distribution-aware granular-ball relations from per-attribute ridge-regularized LRM, where ``distribution-aware'' specifically denotes awareness of the global positional context of granular-ball centers across each attribute domain rather than sample density or a nonlinear manifold. These relations simplify to globally normalized center-magnitude product relations and are fused with distance-based granular-ball fuzzy relations via fuzzy union. The resulting granular-ball fused fuzzy relations enable the subsequent fuzzy information granules and approximations to represent both pairwise geometric proximity and global positional context.}
+
+\begin{table*}[!htb]
+    \centering
+    \caption{Component-level comparison of DFAOD with closely related granular-ball outlier detection methods. Here, $n$, $m$, and $g$ denote the numbers of samples, attributes, and granular-balls, respectively.}
+    \label{tab_component_comparison}
+    {\scriptsize
+    \renewcommand{\arraystretch}{1.25}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{p{0.105\textwidth}p{0.19\textwidth}p{0.27\textwidth}p{0.30\textwidth}p{0.15\textwidth}}
+        \toprule[1.25pt]
+        \multicolumn{1}{c}{\textbf{Methods}}
+        & \multicolumn{1}{c}{\textbf{Granularity modeling strategies}}
+        & \multicolumn{1}{c}{\textbf{Relation construction strategies}}
+        & \multicolumn{1}{c}{\textbf{Scoring rules}}
+        & \multicolumn{1}{c}{\textbf{Time complexities}} \\
+        \midrule
+        GBFRD \cite{su2024detecting}
+        & Granular-ball representation with fuzzy approximations
+        & Distance-based granular-ball fuzzy relations
+        & Granular-ball fuzzy approximation accuracy and cardinality-aware weighted fusion
+        & $O(n\log n+mg^3)$ \\
+
+        MGBOD \cite{su2025fusing}
+        & Granular-ball representation with attribute sequences
+        & Distance-based granular-ball fuzzy relations
+        & Fusion of outlier evidence from two attribute-sequence granular structures
+        & $O(n\log n+mg^2)$ \\
+
+        GBNOD \cite{su2025gbnod}
+        & Granular-ball representation with attribute-wise neighborhoods
+        & Distance-based granular-ball neighborhood relations
+        & Neighborhood outlier degrees and entropy-based weighted fusion
+        & $O(n\log n+mg\log g)$ \\
+
+        NGOD \cite{su2026natural}
+        & Granular-ball representation with natural-neighbor fuzzy approximations
+        & Multi-granularity local distribution-aware fuzzy relations
+        & Multi-granularity natural neighbor fuzzy approximation accuracy and weighted outlier-factor fusion
+        & $O(n\log n+mg^3)$ \\
+
+        DFAOD (ours)
+        & {Granular-ball representation with dual-relation fusion and distribution-aware fuzzy approximations}
+        & {Distance-based granular-ball fuzzy relations and LRM-derived normalized center-magnitude relations fused via fuzzy union}
+        & Distribution-aware fuzzy approximation accuracy and cardinality-aware weighted fusion
+        & {$O(n^2 m\log n+mg^3)$} \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table*}
+
+Moreover, several related studies investigate different extensions of granular-ball or FRS modeling that are not included in Table~\ref{tab_component_comparison}. Gao et al.~\cite{gao2025fuzzy} construct explicit multi-scale granular-ball views and combine relative fuzzy granule density, three-way decisions, and a weighted support vector machine to identify different types of outliers; this procedure requires the outlier ratio to be specified in advance. Zhang et al.~\cite{zhang2025fuzzy} develop a fuzzy rough outlier detection method in a two-layer space containing a coarse granular-ball layer and a fine sample layer, where fuzzy counting and attribute sequences are used to calculate outlier measures while retaining information within granular-balls. Qiu et al.~\cite{qiu2024robust} construct an LRM-based pseudo FRS model at the sample level for supervised feature selection, which differs from the unsupervised granular-ball outlier detection task considered in this study. {In comparison, DFAOD performs per-attribute global min--max normalization of granular-ball center-magnitude products and fuses the resulting relation with the distance-based granular-ball fuzzy relation via Max fusion for granular-ball fuzzy information granulation and fuzzy approximation.}
+
+Building on the granular-ball FRS foundation established by GBFRD \cite{su2024detecting}, {DFAOD extends its distance-based framework through dual-relation fusion.} It inherits the granular-ball representation, distance-based granular-ball fuzzy relations, fuzzy approximation accuracy, and cardinality-aware outlier scoring mechanism from GBFRD. {Its algorithmic extension lies in deriving the per-attribute LRM-based distribution-aware relation, fusing it with the distance-based relation via fuzzy union to construct a valid granular-ball fused fuzzy relation, and inducing the subsequent fuzzy information granules and approximations with this fused relation.} When the LRM branch is removed, the granular-ball fused fuzzy relation reduces to the distance-based granular-ball fuzzy relation, and the subsequent fuzzy information granules, approximation accuracy, and outlier scoring mechanism reduce to those of GBFRD. Hence, GBFRD constitutes a distance-only special case of the proposed framework.
+
+\begin{figure*}[!htb]
+	\centering
+	\includegraphics[width=1\linewidth]{DFAOD_framework.pdf}
+    \caption{The framework of DFAOD.}
+    \label{fig_DFAOD}
+\end{figure*}
+
+Building on the above discussion, we propose the Distribution-aware Fuzzy Approximation-based Outlier Detector (DFAOD) to address the limitations of existing methods. 
+The framework of DFAOD is presented in Fig.~\ref{fig_DFAOD}.
+In DFAOD, we first employ GBC, using granular-balls as the basic processing units to compute granular-ball fuzzy relations based on distances between their centers.
+{Subsequently, we formulate ridge-regularized LRM on granular-ball centers; under per-attribute instantiation, it yields a globally normalized center-magnitude product relation, termed the distribution-aware granular-ball relation, that encodes global positional context across each attribute domain. By fusing this unthresholded relation with the distance-based granular-ball fuzzy relation via fuzzy union, DFAOD preserves all distance similarities at or above the threshold while supplementing truncated zero entries with the normalized center-magnitude product, thereby establishing granular-ball fused fuzzy relations and the Distribution-aware Granular-ball Fuzzy Rough Set (DGFRS) model.} Based on the DGFRS model, we compute outlier scores for granular-balls by weighted fusion of distribution-aware fuzzy approximations.
+Finally, we map these scores back to individual samples within the granular-balls to obtain sample-level outlier scores.
+In summary, the contributions of this study are as follows.
+\begin{enumerate}[\indent (1)]
+\item {We introduce the DGFRS model as a dual-relation generalization of the granular-ball FRS model, integrating pairwise geometric proximity with global positional context across each attribute domain.}
+\item {We construct granular-ball fused fuzzy relations by fusing per-attribute LRM-derived center-magnitude relations with distance-based granular-ball relations via fuzzy union.}
+\item We present an unsupervised outlier detection method, termed DFAOD, which evaluates granular-ball outlierness through distribution-aware fuzzy approximation accuracy and cardinality-aware weighted fusion and then propagates the resulting scores to samples.
+\item {Extensive experiments on 20 real-world datasets, including baseline comparisons, component ablations, statistical tests, and efficiency analyses, validate the effectiveness of DFAOD and clarify its operating boundaries.}
+\end{enumerate}
+
+The remainder of this study is organized as follows. Section~\ref{sec_related} reviews outlier detection methods based on the FRS model as well as related work on GBC. Section~\ref{sec_pre} introduces the preliminaries of the FRS model. Section~\ref{sec_DFAOD} presents a novel unsupervised outlier detection method, termed DFAOD. Section~\ref{sec_exp} reports extensive experiments to validate the effectiveness of DFAOD. Finally, Section~\ref{sec_conclusion} concludes the study.
+
+
+\section{Related work} \label{sec_related}
+\subsection{FRS model-based outlier detection}
+The FRS model, a key mathematical framework in granular computing, provides an effective tool for handling uncertainty information. Existing FRS model-based methods typically leverage their ability to capture uncertainty, employing various uncertainty measures to detect outliers. 
+For instance, Yuan et al. \cite{yuan2021outlier} computed the outlier degrees of fuzzy rough granules using fuzzy approximation accuracy, combining them with corresponding weights to construct a fuzzy rough granule-based outlier factor for characterizing sample outlierness.
+Mazarbhuiya et al. \cite{mazarbhuiya2023intuitionistic} proposed a hybrid method integrating rough set theory and intuitionistic fuzzy set theory for intrusion detection.
+Chen et al. \cite{chen2024consistency} utilized a small set of labeled outliers to construct label-based fuzzy relations, proposing a semi-supervised, consistency-guided outlier detection method based on FRS model.
+Su et al. \cite{su2024detecting} pioneered the integration of GBC with FRS model, proposing a granular-ball FRS model that fuses fuzzy approximations from multiple granular-ball fuzzy information granules for outlier detection.
+Gao et al. \cite{gao2025fuzzy} developed an FRS-based multi-scale granular-ball method that combines relative fuzzy granule density, three-way decisions, and a weighted support vector machine to identify different types of outliers. Zhang et al. \cite{zhang2025fuzzy} constructed a two-layer granular-ball FRS space consisting of a coarse granular-ball layer and a fine sample layer, and calculated outlier measures by combining fuzzy counting with attribute sequences. Su et al. \cite{su2026natural} introduced natural-neighbor fuzzy approximations over granular-ball representations and fused approximation accuracy with weighted outlier factors for detection.
+Yuan et al. \cite{yuan2025anomaly} introduced parameterized fuzzy relations to characterize fuzzy neighborhood granules, computed upper and lower approximations, and constructed outlier scores using the approximation ratio.
+Liao et al. \cite{liao2025fusing} defined kernelized fuzzy relations to measure fuzzy granule density, capturing local sample density. They assessed density variations using optimistic and pessimistic fuzzy granule densities and designed an outlier detection method fusing density and distance metrics.
+Cai et al. \cite{cai2025prototype} proposed a novel FRS model-based method using prototype learning with separable attribute selection for outlier detection.
+
+Although the above methods achieve promising performance in outlier detection by leveraging different uncertainty measures or improving the classical FRS model, they still have limitations.
+The quality of fuzzy relations directly affects the subsequent detection results. {However, most FRS model-based outlier detection methods construct fuzzy relation matrices solely from pairwise distance measures between samples or granular-balls. Because these measures assign identical similarity to equally spaced pairs regardless of their attribute magnitudes, they neglect the global positional context across each attribute domain.}
+
+\subsection{Granular-ball computing}
+GBC is an emerging computational paradigm inspired by granular computing, which aims to process complex data by representing and manipulating information granules in the form of granular-balls.
+Let $Q = \{\boldsymbol{x}_1, \boldsymbol{x}_2, \dots, \boldsymbol{x}_f\}$ denote a granular-ball containing $f$ samples, characterized by two key attributes, center $\boldsymbol{c}$ and radius $r$. 
+Its center $\boldsymbol{c}$ is computed as $\boldsymbol{c} = \frac{1}{f}\sum_{i=1}^{f}\boldsymbol{x}_i=\left(\frac{1}{f}\sum_{i=1}^f{x}_i^1,\dots,\frac{1}{f}\sum_{i=1}^f{x}_i^m\right)$, and its radius is computed as $r = \max_{i=1}^f\|\boldsymbol{x}_i-\boldsymbol{c}\|_2=\max_{i=1}^f\sqrt{\sum_{j=1}^m({x}_i^j-{c}^j)^2}$, where $f$ denotes the number of samples in $Q$, $m$ denotes the number of attributes, $x_i^j$ denotes the $j$-th attribute of the sample $\boldsymbol{x}_i$, $c^j$ denotes the $j$-th attribute of the center $\boldsymbol{c}$, and $\|\cdot\|_2$ denotes the $L_2$-norm. 
+
+
+
+
+Owing to the effectiveness and scalability of GBC, it has been applied to a wide range of tasks in various domains.
+Cheng et al. \cite{cheng2023fast} pioneered the application of GBC to unsupervised learning by proposing a density peaks clustering algorithm based on granular-balls. By eliminating the need to compute distances between pairs of objects and leveraging the smaller number of granular-balls compared to the data size, this algorithm substantially reduces computational time.
+Xia et al. \cite{xia2023gbrs} leveraged the robustness and adaptability of GBC to develop a granular-ball rough set model, which integrates rough sets and neighborhood rough sets. This model effectively handles continuous data and supports knowledge representation using equivalence classes. 
+Xia et al. \cite{xia2024gbsvm} introduced a granular-ball support vector machine, a classifier that utilizes multi-granularity granular-balls as input for coarse-to-fine classification. 
+Furthermore, Xia et al. \cite{xia2024granular} combined GBC with fuzzy set theory to create a novel granular-ball fuzzy set framework. By using granular-balls instead of individual points, this approach significantly reduces the number of entities, improving both efficiency and robustness. 
+Cheng et al. \cite{cheng2025gbmod} replaced samples in the mean-shift method with multi-granularity granular-balls, proposing a GBC-based mean-shift outlier detection method. 
+Su et al. \cite{su2025fusing} constructed granular-ball fuzzy binary granular structures through attribute simplification and complication sequences and fused the outlier evidence provided by the resulting granular-ball fuzzy information granules. Su et al. \cite{su2025gbnod} constructed attribute-wise granular-ball neighborhoods and combined their neighborhood outlier degrees using entropy-based weights.
+Li et al. \cite{li2025granular} mined granular-ball fuzzy information from data, computing outlier scores based on the outlier degree of the granular-ball fuzzy information granules to which samples belong. 
+Su et al. \cite{su2025identifying} computed the local reachability similarity density of granular-balls using a defined reachability similarity metric, employing this density to reflect the outlier degree of samples. 
+Wang et al. \cite{wang2025granular} fitted samples with granular-balls to construct a state transition matrix for random walks. Through iterative computation, they generated a steady-state distribution, which was normalized to determine the outlier degree of each granular-ball.
+
+These GBC-based outlier detectors exploit granular-ball neighborhoods, densities, fuzzy information granules, or transition structures to characterize outlier evidence \cite{cheng2025gbmod,su2025fusing,su2025gbnod,li2025granular,su2025identifying,wang2025granular}. {Their relation and scoring mechanisms are primarily derived from pairwise geometric distances, neighborhoods, or density information among granular-balls and neglect the global positional context of granular-ball centers across each attribute domain.
+In this study, we derive per-attribute LRM-based distribution-aware granular-ball relations, which simplify to globally normalized center-magnitude product relations, and fuse them with traditional distance-based granular-ball fuzzy relations, thereby representing both pairwise geometric proximity and global positional context.} Subsequently, we develop the DGFRS model and detect outliers through weighted fusion of distribution-aware fuzzy approximations.
+
+
+\section{Preliminaries} \label{sec_pre}
+FRS model, a key model in granular computing, effectively integrates the strengths of fuzzy sets and rough sets, providing a powerful tool for handling uncertainty information.
+{Let $\boldsymbol{X}=\{\boldsymbol{x}_1,\boldsymbol{x}_2,\dots,\boldsymbol{x}_n\}$ be the collection of $n$ indexed samples and let $\boldsymbol{D}=[\boldsymbol{x}_1;\boldsymbol{x}_2;\dots;\boldsymbol{x}_n]\in\mathbb{R}^{n\times m}$ be the corresponding data matrix with $m$ attributes and no decision labels.} Each sample is represented by a row vector $\boldsymbol{x}_i = (x_i^1, x_i^2, \dots, x_i^m) \in \mathbb{R}^{1 \times m}$, where $x_i^j$ denotes the $j$-th attribute of $\boldsymbol{x}_i$. The conditional attribute set is $C = \{c_1, c_2, \dots, c_m\}$. For any attribute $ c \in C $, $x_i^c$ denotes the attribute value of sample $\boldsymbol{x}_i$ for attribute $c$.
+
+Let $\mathcal{F}: \boldsymbol{X} \to [0,1]$ denote a mapping from $\boldsymbol{X}$ to the interval $[0,1]$, defining a fuzzy set on $\boldsymbol{X}$. The value $\mathcal{F}(\boldsymbol{x}_i)$ represents the membership degree of the sample $\boldsymbol{x}_i$ in the fuzzy set $\mathcal{F}$.
+Let $R$ denote a fuzzy relation on $\boldsymbol{X}$, defined as $R: \boldsymbol{X} \times \boldsymbol{X} \to [0,1]$. For any $\boldsymbol{x}_i, \boldsymbol{x}_j \in \boldsymbol{X}$, the value $R(\boldsymbol{x}_i, \boldsymbol{x}_j)$ indicates the degree to which $\boldsymbol{x}_i$ and $\boldsymbol{x}_j$ are related under $R$.
+For any subset of attributes $B \subseteq C$, a fuzzy relation $R_B$ induced by $B$ can be defined. The value $R_B(\boldsymbol{x}_i, \boldsymbol{x}_j)$ describes the degree of relation between $\boldsymbol{x}_i$ and $\boldsymbol{x}_j$ under $R_B$.
+The fuzzy relation $R_B$ can be represented by a fuzzy relation matrix $\boldsymbol{M}(R_B)=[R_B(\boldsymbol{x}_i, \boldsymbol{x}_j)]_{n\times n}$.
+For any $\boldsymbol{x}_i,\boldsymbol{x}_j \in \boldsymbol{X}$, if $R_B$ satisfies reflexivity i.e. $R_{{B}}(\boldsymbol{x}_i, \boldsymbol{x}_i)=1$ and symmetry i.e. ${R}_{{B}}(\boldsymbol{x}_i, \boldsymbol{x}_j)={R}_{{B}}(\boldsymbol{x}_j, \boldsymbol{x}_i)$, then ${R}_{{B}}$ is called a fuzzy similarity relation.
+
+
+The fuzzy lower and upper approximations reflect the extent to which objects can be definitively or possibly classified into a fuzzy set under a given fuzzy relation, capturing the inherent uncertainty in data. These approximations form the cornerstone of FRS model by delineating the boundaries of knowledge representation in uncertain environments.
+Specifically, the fuzzy lower and upper approximations are defined as follows.
+\begin{definition}
+    Let $R$ be a fuzzy relation and $S$ be a fuzzy set on $\boldsymbol{X}$. For any $\boldsymbol{x}_i,\boldsymbol{x}_j \in \boldsymbol{X}$, the membership function of the upper approximation $\overline{R}S$ and the lower approximation $\underline{R}S$ of $S$ is defined as
+    \begin{equation}
+        \overline{R}S(\boldsymbol{x}_i)=\sup_{\boldsymbol{x}_j \in \boldsymbol{X}}\min\{R(\boldsymbol{x}_i,\boldsymbol{x}_j),S(\boldsymbol{x}_j)\},\
+        \underline{R}S(\boldsymbol{x}_i)=\inf_{\boldsymbol{x}_j \in \boldsymbol{X}}\max\{1-R(\boldsymbol{x}_i,\boldsymbol{x}_j),S(\boldsymbol{x}_j)\}.
+    \end{equation}
+\end{definition}
+
+As discussed above, the classical FRS model adopts fine-grained samples as the basic processing units. This not only results in high computational complexity but also makes the model sensitive to noise. {Although existing studies have attempted to address these issues using GBC, most of these methods rely primarily on relations based solely on pairwise distances between granular-balls to compute fuzzy relations. Such relations assign identical similarity to equally spaced granular-ball pairs across different magnitude regions and thus neglect the global positional context of granular-ball centers across each attribute domain.}
+
+
+
+\section{Distribution-aware fuzzy approximation-based outlier detector} \label{sec_DFAOD}
+In this section, we first introduce the granular-ball generation method adopted in this study. Subsequently, we integrate GBC with LRM to construct distribution-aware granular-ball relations. These relations are then fused with classical distance-based granular-ball fuzzy relations to construct granular-ball fused fuzzy relations, which are further used to build the DGFRS model. Finally, based on this newly developed FRS model, we propose DFAOD and present the corresponding algorithm.
+
+
+\subsection{Granular-ball generation}
+The quality of generated granular-balls directly impacts the effectiveness of subsequent model detection. In this study, we adopt an efficient, robust, and commonly used granular-ball generation method for unsupervised outlier detection \cite{xie2023efficient,wang2025granular,cheng2025gbmod,su2025fusing}. {Before generating granular-balls, we apply min--max scaling to the input dataset so that its feature values lie in $[0,1]$, with any constant attribute whose maximum equals its minimum mapped to zero. Each granular-ball center is the coordinate-wise mean of its samples, so its coordinates also lie in $[0,1]$.} Initially, the entire dataset is treated as a single large granular-ball. {At each split, our implementation computes the exact pairwise Euclidean distance matrix among the samples inside the current granular-ball, selects the two samples farthest apart as the initial centers, and divides the granular-ball into two sub-balls by assigning each sample to its nearer center. Specifically, we take the second entry attaining the maximum in row-major order, and samples equidistant from the two selected centers are assigned to the second sub-ball.} To effectively measure the quality of granular-balls and determine the stopping condition for their generation, we define the quality of a granular-ball as follows.
+\begin{definition}
+    Given a granular-ball $Q=\{\boldsymbol{x}_1,\boldsymbol{x}_2,\dots,\boldsymbol{x}_f\}$, the quality of $Q$ is defined as 
+    \begin{equation} \label{eq_Q}
+            {G(Q)=
+            \begin{cases}
+            \dfrac{|Q|}{\sum_{\boldsymbol{x}_i \in Q} \|\boldsymbol{x}_i - \boldsymbol{c}\|_2}, & \sum_{\boldsymbol{x}_i \in Q} \|\boldsymbol{x}_i - \boldsymbol{c}\|_2 > 0, \\[8pt]
+            |Q|, & \sum_{\boldsymbol{x}_i \in Q} \|\boldsymbol{x}_i - \boldsymbol{c}\|_2 = 0,
+            \end{cases}}
+    \end{equation}
+    where $|Q|$ denotes the number of samples in $Q$. {When the denominator is positive, $G(Q)$ is the reciprocal of the mean Euclidean distance from the samples in $Q$ to the center $\boldsymbol{c}$, so a larger $G(Q)$ indicates a more compact granular-ball. In the degenerate case where all samples in $Q$ coincide or $|Q|=1$, setting $G(Q)=|Q|$ avoids division by zero, following the granular-ball generation convention in \cite{xie2023efficient,su2025fusing}.}
+\end{definition}
+Furthermore, we compute the quality of the granular-ball $Q$ after its division into sub-balls $Q^{(1)}$ and $Q^{(2)}$. The quality is defined as follows.
+\begin{definition}
+    Given a granular-ball $Q=\{\boldsymbol{x}_1,\boldsymbol{x}_2,\dots,\boldsymbol{x}_f\}$, the weighted quality of $Q$ is defined as 
+    \begin{equation} \label{eq_QQ}
+        G^\ast(Q)=\frac{|Q^{(1)}|}{|Q|}G(Q^{(1)})+\frac{|Q^{(2)}|}{|Q|}G(Q^{(2)}),
+    \end{equation}
+    where $Q^{(1)}$ and $Q^{(2)}$ are the two sub-balls resulting from the division of $Q$.
+\end{definition}
+
+By comparing the quality of the granular-ball before and after division, we determine whether to continue or terminate the division process. {Quality-based division is considered only for granular-balls with $|Q| \ge 4$, and a candidate split is rejected if either resulting sub-ball is empty.} If the quality after division, $G^\ast(Q)$, exceeds the quality before division, $G(Q)$, the division is deemed effective. The quality-based division stage is repeated until no current granular-ball can be further divided under this criterion.
+
+Considering that noise and boundary samples may result in excessively large granular-balls, we further determine whether to continue division by evaluating the radius of these granular-balls.
+Given a granular-ball $Q_t$ {with $|Q_t| \ge 2$ and radius $r_t = \max_{\boldsymbol{x}\in Q_t}\|\boldsymbol{x}-\boldsymbol{c}_t\|_2$}, if $r_t > 2 \times \max(\text{mean}(r), \text{median}(r))$, $Q_t$ will be further divided, where $\text{mean}(r)$ and $\text{median}(r)$ denote the mean and median of the radii of all granular-balls {containing at least two samples, computed once after the quality-based division stage completes and reused across all subsequent radius-based passes}. This radius-based division stage is likewise repeated until no current granular-ball satisfies the division condition{; if no granular-ball contains at least two samples, this stage is skipped}.
+
+\begin{algorithm}[!htb]
+    \caption{GB generation}
+    \label{alg_GB}
+    \LinesNumbered
+    \KwIn{Data matrix $\boldsymbol{D}$}
+    \KwOut{Generated granular-balls $Qs$}
+    Let $\boldsymbol{X}$ be the sample collection represented by $\boldsymbol{D}$\;
+    $Qs \leftarrow \{\boldsymbol{X}\}$\;
+    \Repeat{$\mathrm{divided}=\mathrm{false}$}{
+        Set $\mathrm{divided}\leftarrow\mathrm{false}$ and let $Qs^{\mathrm{cur}}$ be a snapshot of $Qs$\;
+        \For{\text{each granular-ball} $Q_t$ in $Qs^{\mathrm{cur}}$} {
+            {\If{$|Q_t| < 4$}{\textbf{continue}\;}}
+            {Candidate-divide $Q_t$ into $Q_{t_1}$ and $Q_{t_2}$ using its two farthest samples\;}
+            {\If{$|Q_{t_1}| = 0$ \textbf{or} $|Q_{t_2}| = 0$}{\textbf{continue}\;}}
+            Compute $G(Q_t)$ and $G^\ast(Q_t)$ by Eq.~\eqref{eq_Q} and Eq.~\eqref{eq_QQ}\;
+            \If{$G^\ast(Q_t) > G(Q_t)$}{
+                Remove $Q_t$ from $Qs$\;
+                $Qs \leftarrow Qs \cup \{Q_{t_1}, Q_{t_2}\}$\;
+                $\mathrm{divided}\leftarrow\mathrm{true}$\;
+            }
+        }
+    }
+    {\If{$\{Q_t \in Qs \mid |Q_t| \ge 2\} \neq \varnothing$}{
+        Compute $\mathrm{mean}(r)$ and $\mathrm{median}(r)$ over $\{Q_t \in Qs \mid |Q_t| \ge 2\}$\;
+        \Repeat{$\mathrm{divided}=\mathrm{false}$}{
+            Set $\mathrm{divided}\leftarrow\mathrm{false}$ and let $Qs^{\mathrm{cur}}$ be a snapshot of $Qs$\;
+            \For{\text{each granular-ball} $Q_t$ in $Qs^{\mathrm{cur}}$} {
+                \If{$|Q_t| \ge 2$ \textbf{and} $r_t > 2 \times \max{(\mathrm{mean}(r), \mathrm{median}(r))}$}{
+                    Divide $Q_t$ into $Q_{t_1}$ and $Q_{t_2}$ using its two farthest samples\;
+                    Remove $Q_t$ from $Qs$\;
+                    $Qs \leftarrow Qs \cup \{Q_{t_1}, Q_{t_2}\}$\;
+                    $\mathrm{divided}\leftarrow\mathrm{true}$\;
+                }
+            }
+        }
+    }}
+    \Return Generated granular-balls $Qs$.
+\end{algorithm}
+
+{We encapsulate the entire granular-ball generation process in Algorithm~\ref{alg_GB}. Although the farthest-pair splitting strategy follows the granular-ball generation paradigm in \cite{xie2023efficient}, achieving an $O(n\log n)$ complexity requires each binary split to run in linear time with respect to the current ball size and the recursive splits to remain approximately balanced. Because our implementation computes the exact pairwise Euclidean distance matrix inside each ball to locate the two farthest samples, splitting a ball $Q_t$ requires $O(|Q_t|^2 m)$ time, so the linear-time splitting condition does not hold here. In each pass of Algorithm~\ref{alg_GB}, the total cost across all current balls is $\sum_{Q_t \in Qs} O(|Q_t|^2 m) \le O(n^2 m)$. Because Algorithm~\ref{alg_GB} re-evaluates previously rejected candidate balls on subsequent passes until convergence, $O(\log n)$ approximately balanced passes yield a conservative upper bound of $O(n^2 m \log n)$ time, and up to $O(n^3 m)$ time in the degenerate worst case of maximally unbalanced splits.} The high-quality granular-balls generated by Algorithm~\ref{alg_GB} serve as the fundamental processing units for the subsequent model, improving its efficiency and robustness {relative to sample-level fuzzy rough processing}.
+
+\subsection{Granular-ball fused fuzzy relation}
+In the classical FRS model, fuzzy relations are defined using individual samples as the basic processing units. This fine-grained representation incurs high computational costs and is sensitive to noise. To address these limitations, we introduce GBC to define granular-ball fuzzy relations based on {the pairwise distance between granular-ball centers along each attribute}.
+
+\begin{definition}
+    Given a granular-ball set $Qs=\{Q_1,Q_2,\dots,Q_g\}$ generated on $\boldsymbol{X}$. {For any $Q_i, Q_j \in Qs$ and any single attribute $c \in C$, the granular-ball fuzzy relation between $Q_i$ and $Q_j$ under $c$ is defined as
+    \begin{equation} \label{eq_GB_relation}
+        {
+        R^Q_c(Q_i,Q_j)=
+        \begin{cases}
+        \Delta_c(Q_i,Q_j), & \Delta_c(Q_i,Q_j) \geq \varepsilon_c, \\
+        0, & \Delta_c(Q_i,Q_j) < \varepsilon_c,
+        \end{cases}}
+    \end{equation}
+    where $\Delta_c(Q_i,Q_j)=1-|c_i^c-c_j^c|$, with $c_i^c$ and $c_j^c$ denoting the center coordinates of $Q_i$ and $Q_j$ on attribute $c$, respectively.
+    As described in Section~4.1, we apply min--max scaling to the input dataset before generating granular-balls.
+    The center coordinates therefore lie in $[0,1]$, which gives $\Delta_c(Q_i,Q_j)\in[0,1]$.
+    The similarity cutoff is $\varepsilon_c=\operatorname{std}(c)/\delta$, where $\delta>0$ is the radius-control hyperparameter and $\operatorname{std}(c)$ is the sample standard deviation of the granular-ball centers on attribute $c$, with $\operatorname{std}(c)=0$ when $g=1$.
+    Increasing $\delta$ lowers the cutoff and can retain more pairwise similarities.
+    Since $\Delta_c(Q_i,Q_i)=1$, the symmetric relation $R_c^Q$ is reflexive if and only if $\varepsilon_c\le 1$, or equivalently $\delta\ge\operatorname{std}(c)$.
+    Thus, $\delta\ge\max_{c\in C}\operatorname{std}(c)$ guarantees reflexivity for all attributes.
+    For $g\ge 2$, the normalized center coordinates give $\operatorname{std}(c)\le\tfrac{1}{2}\sqrt{g/(g-1)}\le 1/\sqrt{2}$, so $\delta\ge 1/\sqrt{2}$ is sufficient to ensure reflexivity for all attributes.}
+\end{definition}
+
+
+In the previously defined granular-ball fuzzy relations, the similarity between granular-balls is characterized solely by {the pairwise distance between their centers along each attribute}.
+{This pairwise difference measure neglects the global positional context of granular-ball centers across each attribute domain. Motivated by LRM \cite{zhang2014linear,qiu2024robust}, we formulate ridge-regularized linear reconstruction on granular-ball centers to construct a complementary relation source.}
+For any sample $\boldsymbol{x}_i \in \boldsymbol{X}$, the LRM reconstructs $\boldsymbol{x}_i$ using all samples in $\boldsymbol{X}$ by minimizing the Euclidean distance between $\boldsymbol{w}_i \boldsymbol{D}$ and $\boldsymbol{x}_i$. Here, $\boldsymbol{w}_i = (w_{i,1}, w_{i,2}, \dots, w_{i,n}) \in \mathbb{R}^{1 \times n}$ represents the linear reconstruction coefficient vector, with $w_{i,j}$ indicating the similarity relation between $\boldsymbol{x}_i$ and $\boldsymbol{x}_j$. 
+{Based on LRM, we compute the linear reconstruction coefficient matrix $\hat{\boldsymbol{W}}_B$ for a nonempty attribute subset $B \subseteq C$ by incorporating an $L_2$-norm regularization term in the linear reconstruction process, represented as
+\begin{equation}
+\begin{split}
+    \hat{\boldsymbol{W}}_B&=\operatorname*{arg\,min}_{\boldsymbol{W}}\{\sum_{i=1}^n\|\boldsymbol{x}_i^B-\boldsymbol{w}_i\boldsymbol{D}_B\|_2^2 + \lambda{\sum_{i=1}^n\|\boldsymbol{w}_i\|_2^2}\}\\
+    &=\operatorname*{arg\,min}_{\boldsymbol{W}}\{\|\boldsymbol{D}_B-\boldsymbol{W}\boldsymbol{D}_B\|_F^2+\lambda\|\boldsymbol{W}\|_F^2\},
+\end{split}
+\end{equation}
+where $\boldsymbol{D}_B \in \mathbb{R}^{n \times |B|}$ is the submatrix of $\boldsymbol{D}$ containing the attributes in $B$ and $\boldsymbol{x}_i^B \in \mathbb{R}^{1 \times |B|}$ denotes the $i$-th row of $\boldsymbol{D}_B$; $\boldsymbol{W}=[\boldsymbol{w}_1;\boldsymbol{w}_2;\dots;\boldsymbol{w}_n] \in \mathbb{R}^{n \times n}$ denotes the reconstruction coefficient matrix; $\hat{\boldsymbol{W}}_B$ is the optimal solution of $\boldsymbol{W}$; $\lambda > 0$ is the regularization parameter.}
+
+
+In the optimization of LRM described above, individual samples are used as the basic processing units at a single granularity level. 
+To facilitate the fusion of fuzzy relations, we extend this approach to granular-balls.
+Specifically, we represent the generated granular-balls as a granular-ball center matrix $\boldsymbol{C} = [\boldsymbol{c}_1; \boldsymbol{c}_2; \dots; \boldsymbol{c}_g] \in \mathbb{R}^{g \times m}$, where $\boldsymbol{c}_i \in \mathbb{R}^{1 \times m}$ denotes the center of a granular-ball.
+{In general, for any nonempty attribute subset $B \subseteq C$ with center submatrix $\boldsymbol{C}_B \in \mathbb{R}^{g \times |B|}$, ridge-regularized linear reconstruction between granular-balls can be formulated as
+\begin{equation} \label{eq_LRM_subset}
+    \hat{\boldsymbol{W}}_B^Q=\operatorname*{arg\,min}_{\boldsymbol{W}^Q}\{\|\boldsymbol{C}_B-\boldsymbol{W}^Q\boldsymbol{C}_B\|_F^2+\lambda\|\boldsymbol{W}^Q\|_F^2\},
+\end{equation}
+whose closed-form solution is $\hat{\boldsymbol{W}}_B^Q=\boldsymbol{C}_B\boldsymbol{C}_B^\top(\boldsymbol{C}_B\boldsymbol{C}_B^\top+\lambda\boldsymbol{I}_g)^{-1}=\boldsymbol{C}_B(\boldsymbol{C}_B^\top\boldsymbol{C}_B+\lambda\boldsymbol{I}_{|B|})^{-1}\boldsymbol{C}_B^\top$, where $\boldsymbol{I}_g$ and $\boldsymbol{I}_{|B|}$ denote identity matrices of the corresponding sizes. Because $\lambda > 0$, Eq.~\eqref{eq_LRM_subset} yields a regularized reconstruction and does not in general yield exact reconstruction $\boldsymbol{C}_B = \hat{\boldsymbol{W}}_B^Q\boldsymbol{C}_B$. For a general multi-attribute subset ($|B| \ge 2$), the ridge-regularized solution $\hat{\boldsymbol{W}}_B^Q$ can reflect joint linear structure across multiple attributes through $(\boldsymbol{C}_B^\top\boldsymbol{C}_B+\lambda\boldsymbol{I}_{|B|})^{-1}$.}
+
+{In DFAOD, however, enumerating all $2^{|C|}-1$ nonempty attribute subsets is computationally prohibitive, and the distance-based relations, fuzzy information granulation, and outlier scoring operate on individual attributes. We therefore instantiate Eq.~\eqref{eq_LRM_subset} on each individual attribute $c \in C$ with $\boldsymbol{C}_c \in \mathbb{R}^{g \times 1}$:
+\begin{equation} \label{eq_LRM}
+    \hat{\boldsymbol{W}}_c^Q=\operatorname*{arg\,min}_{\boldsymbol{W}^Q}\{\|\boldsymbol{C}_c-\boldsymbol{W}^Q\boldsymbol{C}_c\|_F^2+\lambda\|\boldsymbol{W}^Q\|_F^2\},
+\end{equation}
+where $\boldsymbol{W}^Q=[\boldsymbol{w}_1^Q;\boldsymbol{w}_2^Q;\dots;\boldsymbol{w}_g^Q] \in \mathbb{R}^{g \times g}$ denotes the reconstruction coefficient matrix between granular-balls and $\hat{\boldsymbol{W}}_c^Q$ is its optimal solution. Since $\boldsymbol{C}_c$ is a $g \times 1$ vector, the coefficient matrix has rank at most one, and its closed-form expression simplifies to
+\begin{equation} \label{eq_LRM_closed}
+    \hat{\boldsymbol{W}}_c^Q=\frac{\boldsymbol{C}_c\boldsymbol{C}_c^\top}{\lambda+\boldsymbol{C}_c^\top\boldsymbol{C}_c},
+\end{equation}
+which avoids a general $g \times g$ matrix inversion and requires $O(g^2)$ time per attribute ($O(mg^2)$ time across all $m$ attributes).}
+
+{Examining Eq.~\eqref{eq_LRM_closed} reveals two important algebraic properties in the per-attribute setting. First, $\hat{\boldsymbol{W}}_c^Q[Q_i,Q_j]=\frac{c_i^c c_j^c}{\lambda+\|\boldsymbol{C}_c\|_2^2}=\hat{\boldsymbol{W}}_c^Q[Q_j,Q_i]$, so $\hat{\boldsymbol{W}}_c^Q$ is inherently symmetric and requires no additional symmetrization. Second, we take element-wise absolute values to ensure non-negativity for general real-valued attributes, obtaining $\boldsymbol{W}_c^{Q,\mathrm{abs}}[Q_i,Q_j]=\left|\hat{\boldsymbol{W}}_c^Q[Q_i,Q_j]\right|=\frac{|c_i^c|\,|c_j^c|}{\lambda+\|\boldsymbol{C}_c\|_2^2}$, and then apply matrix-wise min--max normalization to map the entries into $[0,1]$. Let $w_c^{\min}=\min_{u,v}\boldsymbol{W}_c^{Q,\mathrm{abs}}[Q_u,Q_v]$ and $w_c^{\max}=\max_{u,v}\boldsymbol{W}_c^{Q,\mathrm{abs}}[Q_u,Q_v]$, and let $\eta_c^{\min}=\min_{u,v} |c_u^c|\,|c_v^c|$ and $\eta_c^{\max}=\max_{u,v} |c_u^c|\,|c_v^c|$ (where $u,v\in\{1,\dots,g\}$). Because $w_c^{\min}=\eta_c^{\min}/(\lambda+\|\boldsymbol{C}_c\|_2^2)$ and $w_c^{\max}=\eta_c^{\max}/(\lambda+\|\boldsymbol{C}_c\|_2^2)$, the common positive scalar denominator $\lambda+\|\boldsymbol{C}_c\|_2^2$ cancels out, yielding the distribution-aware granular-ball relation under attribute $c$:
+\begin{equation} \label{eq_RL}
+    R_c^L(Q_i,Q_j)=
+    \begin{cases}
+        \dfrac{\boldsymbol{W}_c^{Q,\mathrm{abs}}[Q_i,Q_j]-w_c^{\min}}{w_c^{\max}-w_c^{\min}} = \dfrac{|c_i^c|\,|c_j^c|-\eta_c^{\min}}{\eta_c^{\max}-\eta_c^{\min}}, & \eta_c^{\max} > \eta_c^{\min}, \\[8pt]
+        0, & \eta_c^{\max} = \eta_c^{\min},
+    \end{cases}
+\end{equation}
+where the degenerate case $\eta_c^{\max} = \eta_c^{\min}$ (e.g., a constant attribute) maps the normalized matrix to zero; because a constant center-product matrix does not distinguish any pair of granular-balls, setting $R_c^L$ to zero ensures that within-attribute Max fusion preserves the distance-based relation $R_c^Q$.}
+Obviously, $R_c^{{L}}$ satisfies non-negativity and symmetry, but does not satisfy reflexivity.
+Therefore, in a strict sense, $R_c^{{L}}$ does not qualify as a fuzzy similarity relation within the FRS model; we thus designate it as a pseudo fuzzy relation \cite{qiu2024robust}.
+{Equation~\eqref{eq_RL} clarifies the exact mathematical scope of $R_c^L$: under per-attribute instantiation, $R_c^L$ reduces algebraically to a globally normalized center-magnitude product relation and captures no additional reconstruction-dependency information beyond this form. Following \cite{qiu2024robust}, we retain the name distribution-aware granular-ball relation: in Eq.~\eqref{eq_RL}, $|c_i^c|\,|c_j^c|$ reflects the joint center magnitudes of $Q_i$ and $Q_j$ along attribute $c$, while the normalization bounds $[\eta_c^{\min}, \eta_c^{\max}]$ are determined globally over all granular-ball centers in $Qs$ under attribute $c$. Thus, ``distribution-aware'' specifically denotes awareness of this globally normalized positional context across the attribute domain, rather than sample density, a nonlinear manifold, or general linear reconstruction dependencies. Whereas $R_c^Q$ depends only on relative pairwise differences $|c_i^c - c_j^c|$ and truncates similarities below $\varepsilon_c$ to zero, $R_c^L$ encodes unthresholded global positional context across the attribute domain. Because $R_c^L$ is magnitude-dependent and not shift-invariant, it is not used alone to induce fuzzy information granules or compute fuzzy rough approximations; instead, it serves as an auxiliary relation source fused with $R_c^Q$ below.}
+
+{Finally, we perform relation-source fusion between the granular-ball fuzzy relation and the distribution-aware granular-ball relation. For any $c \in C$ and any $Q_i,Q_j \in Qs$, the resulting granular-ball fused fuzzy relation is defined as $R_c^\ast(Q_i,Q_j)=\max\{R_c^Q(Q_i,Q_j),R_c^L(Q_i,Q_j)\}$. The maximum operator acts as a fuzzy union of two complementary relation sources: $R_c^Q$ captures pairwise geometric proximity, whereas $R_c^L$ encodes global positional context across the attribute domain. In particular, for an attribute $c$ normalized to $[0,1]$, let $0 \le \gamma_{\min} \le \gamma_{\max} \le 1$ denote the minimum and maximum granular-ball center values under $c$, and let $z_1 = \min\{c_i^c, c_j^c\}$ and $z_2 = \max\{c_i^c, c_j^c\}$. When $\gamma_{\max} > \gamma_{\min}$, Eq.~\eqref{eq_RL} yields
+\[
+R_c^L(Q_i,Q_j) = \frac{z_1 z_2 - \gamma_{\min}^2}{\gamma_{\max}^2 - \gamma_{\min}^2} \le \frac{z_1 z_2}{\gamma_{\max}^2} \le \frac{z_1}{\gamma_{\max}} \le 1 - \frac{z_2 - z_1}{\gamma_{\max}} \le 1 - (z_2 - z_1) = \Delta_c(Q_i,Q_j),
+\]
+and the same inequality holds trivially when $\gamma_{\max} = \gamma_{\min}$ since $R_c^L(Q_i,Q_j) = 0$. Consequently, $R_c^\ast(Q_i,Q_j) = \Delta_c(Q_i,Q_j)$ whenever Eq.~\eqref{eq_GB_relation} retains $\Delta_c(Q_i,Q_j) \ge \varepsilon_c$, whereas $R_c^\ast(Q_i,Q_j) = R_c^L(Q_i,Q_j)$ whenever Eq.~\eqref{eq_GB_relation} truncates $\Delta_c(Q_i,Q_j) < \varepsilon_c$ to zero. Thus, fuzzy union preserves all un-truncated distance similarities intact while replacing the hard zero entries of $R_c^Q$ with $R_c^L$, without introducing extra mixing parameters.}
+
+The maximum operator also ensures that the relation used by the subsequent FRS model is reflexive. Specifically, $R_c^Q(Q_i,Q_i)=1$ {(under $\varepsilon_c \le 1$)}, while the normalized relation $R_c^L(Q_i,Q_i)$ takes a value between 0 and 1. It follows that $R_c^\ast(Q_i,Q_i)=\max\{1,R_c^L(Q_i,Q_i)\}=1$. Moreover, because $R_c^Q$ and $R_c^L$ are symmetric, their pointwise maximum is also symmetric. Consequently, the fused relation $R_c^\ast$ is a reflexive and symmetric fuzzy relation that induces the fuzzy information granules and fuzzy rough approximations, {with $R_c^L$ contributing global positional context through the fusion process.}
+
+After relation-source fusion, we further perform attribute-wise relation aggregation. {For any nonempty subset $B \subseteq C$ ($B \neq \varnothing$)}, we provide the following three aggregation strategies to construct $R_B^\ast(Q_i,Q_j)$ from the per-attribute relations $R_b^\ast(Q_i,Q_j)$:
+\begin{enumerate}[\indent (1)]
+    \item Max aggregation: $R_B^\ast(Q_i,Q_j)=\max\limits_{b \in B}R_b^\ast(Q_i,Q_j)$;
+    \item Min aggregation: $R_B^\ast(Q_i,Q_j)=\min\limits_{b \in B}R_b^\ast(Q_i,Q_j)$;
+    \item Multiply aggregation: $R_B^\ast(Q_i,Q_j)=\prod\limits_{b \in B}R_b^\ast(Q_i,Q_j)$.
+\end{enumerate}
+
+We denote the selected attribute-wise aggregation operator by $\mathcal{A}\in\{\mathrm{Max},\mathrm{Min},\mathrm{Multiply}\}$, such that {$R_B^\ast(Q_i,Q_j)=\mathcal{A}((R_b^\ast(Q_i,Q_j))_{b\in B})$}. Accordingly, the relation induced by the complete attribute set is {$R_C^\ast(Q_i,Q_j)\mkern-2mu=\mkern-2mu\mathcal{A}((R_c^\ast(Q_i,Q_j))_{c\in C})$}. {Under the common condition $\delta \ge \max_{c\in C}\operatorname{std}(c)$, every $R_c^\ast$ is reflexive and symmetric. For any nonempty $B\subseteq C$, the Max, Min, and product aggregations preserve symmetry and yield $R_B^\ast(Q_i,Q_i)=\mathcal{A}(1,\dots,1)=1$.} Thus, $R_C^\ast$, rather than the non-reflexive intermediate relation $R_c^L$, is used in the subsequent fuzzy lower and upper approximations.
+
+The theoretical framework permits all three attribute-wise aggregation strategies. Their effects on outlier detection performance are examined in the experimental section, where Min aggregation is recommended as the default choice for practical applications. {In particular, if all granular-ball centers share the same value on an attribute $c$, then $R_c^Q$ is the all-ones matrix and $R_c^L$ is the all-zeros matrix, yielding an all-ones fused relation $R_c^\ast$; such a degenerate attribute is neutral under the default Min and Multiply aggregations, whereas it collapses $R_C^\ast$ to the all-ones matrix under Max aggregation.}
+
+\subsection{Distribution-aware fuzzy approximation}
+Based on the aforementioned granular-ball fused fuzzy relation, the granular-ball set can be granulated into a collection of granular-ball fuzzy information granules, referred to as a granular-ball fuzzy granular structure.
+\begin{definition}
+    Given a set of granular-balls $Qs=\{Q_1,Q_2,\dots,Q_g\}$ generated on $\boldsymbol{X}$. For any {nonempty} $B \subseteq C$, the granular-ball fuzzy granular structure induced by $R_B^\ast$ is defined as
+    \begin{equation}
+        \mathcal{G}(R_B^\ast)=\{[Q_1]_B^\ast,[Q_2]_B^\ast,\dots,[Q_g]_B^\ast\},
+    \end{equation}
+    where $[Q_i]_B^\ast=\frac{R_B^\ast(Q_i,Q_1)}{Q_1} + \frac{R_B^\ast(Q_i,Q_2)}{Q_2} + \dots + \frac{R_B^\ast(Q_i,Q_g)}{Q_g}$ denotes the granular-ball fuzzy information granule w.r.t. $Q_i$ induced by $R_B^\ast$, and its cardinality is computed as $|[Q_i]_B^\ast|=\sum_{j=1}^g R_B^\ast(Q_i,Q_j)$.
+\end{definition}
+
+Based on the above definitions of the fuzzy granular structure and the fuzzy information granule, we introduce the distribution-aware fuzzy upper and lower approximations, which are defined as follows.
+\begin{definition}
+    Given a set of granular-balls $Qs=\{Q_1,Q_2,\dots,Q_g\}$ generated on $\boldsymbol{X}$. For any $Q_i,Q_j,Q_k \in Qs$, any {nonempty} $B_1, B_2 \subseteq C$, and any $[Q_i]_{B_2}^\ast \in \mathcal{G}(R_{B_2}^\ast)$, the distribution-aware fuzzy upper approximation $\overline{R_{B_1}^\ast}[Q_i]_{B_2}^\ast$ and lower approximation $\underline{R_{B_1}^\ast}[Q_i]_{B_2}^\ast$ of $[Q_i]_{B_2}^\ast$ w.r.t. $R_{B_1}^\ast$ are two fuzzy sets on $Qs$, and their membership functions are defined as 
+    \begin{equation}
+    \begin{split}
+    \overline{R_{B_1}^\ast}[Q_i]_{B_2}^\ast(Q_j)=& \sup_{Q_k \in Qs}\min\{R_{B_1}^\ast(Q_j,Q_k),[Q_i]_{B_2}^\ast(Q_k)\},\\
+    \underline{R_{B_1}^\ast}[Q_i]_{B_2}^\ast(Q_j)=& \inf_{Q_k \in Qs}\max\{1-R_{B_1}^\ast(Q_j,Q_k),[Q_i]_{B_2}^\ast(Q_k)\}.
+    \end{split}
+    \end{equation}
+\end{definition}
+
+In the above definitions, granular-balls are adopted as the basic processing units, and distribution-aware fuzzy approximations are realized using the granular-ball fused fuzzy relation, {which integrates pairwise geometric proximity and global positional context across each attribute domain.} Consequently, we construct a novel FRS model, termed the Distribution-aware Granular-ball Fuzzy Rough Set (DGFRS) model.
+
+
+\subsection{Detection method}
+Based on the DGFRS model constructed above, we propose a novel unsupervised outlier detection method, termed DFAOD, through distribution-aware fuzzy approximation fusion.
+Specifically, we first employ the distribution-aware fuzzy approximation accuracy to evaluate the outlier degrees of the granular-ball fuzzy information granules associated with each granular-ball.
+Then, we compute the outlier score of each granular-ball by performing a weighted fusion of the outlier degrees of these information granules. Finally, the outlier score of each granular-ball is mapped back to the samples within it to obtain the sample-level outlier scores.
+
+\begin{definition}
+    Given a set of granular-balls $Qs=\{Q_1,Q_2,\dots,Q_g\}$ generated on $\boldsymbol{X}$. For any $Q_i \in Qs$ and any {nonempty} $B \subseteq C$, the distribution-aware fuzzy approximation accuracy of $[Q_i]_B^\ast$ w.r.t. $R_C^\ast$ is defined as
+    \begin{equation} \label{eq_accuracy}
+        {
+        \alpha_{R_C^\ast}\!\left([Q_i]_B^\ast\right)
+        =\frac{\left|\underline{R_C^\ast}[Q_i]_B^\ast\right|}
+        {\left|\overline{R_C^\ast}[Q_i]_B^\ast\right|}.}
+    \end{equation}
+\end{definition}
+
+The distribution-aware fuzzy approximation accuracy $\alpha_{R_C^\ast}([Q_i]_B^\ast)$ reflects the degree of difficulty in approximating $[Q_i]_B^\ast$ by $R_C^\ast$. {Under the reflexivity condition $\delta \ge \max_{c \in C}\operatorname{std}(c)$, both $R_B^\ast$ and $R_C^\ast$ are reflexive, so $[Q_i]_B^\ast(Q_i)=1$ and $R_C^\ast(Q_i,Q_i)=1$; consequently, $\overline{R_C^\ast}[Q_i]_B^\ast(Q_i)=1$ and $|\overline{R_C^\ast}[Q_i]_B^\ast|\ge 1 > 0$, ensuring that Eq.~\eqref{eq_accuracy} is always well-defined.} If $[Q_i]_B^\ast$ is difficult to approximate, a smaller value of $\alpha_{R_C^\ast}([Q_i]_B^\ast)$ indicates that $[Q_i]_B^\ast$ does not conform to the overall data pattern and cannot be well characterized by common relations, thereby exhibiting a higher outlier degree.
+Based on this, we define the outlier degrees of different granular-ball fuzzy information granules as follows.
+\begin{definition}
+    Given a set of granular-balls $Qs=\{Q_1,Q_2,\dots,Q_g\}$ generated on $\boldsymbol{X}$. For any $Q_i \in Qs$ and any {nonempty} $B \subseteq C$, the outlier degree of $[Q_i]_B^\ast$ is defined as
+    \begin{equation} \label{eq_OD}
+        OD([Q_i]_B^\ast)=1 - \frac{|[Q_i]_B^\ast|}{|Qs|} \times \alpha_{R_C^\ast}([Q_i]_B^\ast).
+    \end{equation}
+\end{definition}
+
+In $OD([Q_i]_B^\ast)$, we jointly consider the outlier information reflected by the cardinality $|[Q_i]_B^\ast|$ and the approximation accuracy $\alpha_{R_C^\ast}([Q_i]_B^\ast)$ of $[Q_i]_B^\ast$. A smaller cardinality $|[Q_i]_B^\ast|$ indicates that most granular-balls have relatively low membership degrees to this information granule, implying that $[Q_i]_B^\ast$ exhibits a higher outlier degree. Consequently, {for a given approximation accuracy $\alpha_{R_C^\ast}([Q_i]_B^\ast)$}, the computed value of $OD([Q_i]_B^\ast)$ becomes larger.
+
+To more effectively characterize the outlierness of granular-balls, we introduce the idea of information fusion by integrating the outlier information from multiple granular-ball fuzzy information granules associated with a granular-ball, thereby obtaining its outlier score.
+{Specifically, this process combines both the distribution-aware fuzzy approximation accuracies and normalized cardinalities of the associated information granules, which we refer to as distribution-aware fuzzy approximation fusion.}
+We define the granular-ball outlier score as follows.
+\begin{definition}
+    Given a set of granular-balls $Qs=\{Q_1,Q_2,\dots,Q_g\}$ generated on $\boldsymbol{X}$. For any $Q_i \in Qs$, the granular-ball outlier score of $Q_i$ is defined as
+    \begin{equation} \label{eq_OS}
+        GBOS(Q_i) = \frac{1}{|C|}\sum_{c \in C}W_c(Q_i)\times OD([Q_i]_c^\ast),
+    \end{equation}
+    where $[Q_i]_c^\ast$ abbreviates $[Q_i]_{\{c\}}^\ast$ and $W_c(Q_i) = 1 - \sqrt{\frac{|[Q_i]_c^\ast|}{|Qs|}}$ is the weight coefficient.
+\end{definition}
+
+Let $\rho_c(Q_i)=|[Q_i]_c^\ast|/|Qs|$ denote the normalized cardinality of the fuzzy information granule. The square-root transformation preserves the monotonic decrease of $W_c(Q_i)$ from 1 to 0 while increasing its sensitivity to cardinality differences in the small-$\rho_c(Q_i)$ region. Consequently, attributes inducing sparse or uncommon fuzzy information granules receive clearly differentiated contributions, whereas attributes associated with widely shared patterns are attenuated. This nonlinear weighting strengthens the influence of attribute-specific outlier evidence in the final score.
+
+
+
+
+
+    
+
+    
+
+
+
+
+In the above definition, it is theoretically possible to fuse all attribute subsets of the universal attribute set $C$ for computing $GBOS(Q_i)$. However, this would require evaluating $2^{|C|}$ subsets, leading to prohibitive computational cost. To improve efficiency, we restrict the fusion to individual attributes of $C$. In $GBOS(Q_i)$, the weight coefficient $W_c(Q_i)$ assigns larger weights to information granules with relatively smaller cardinality because such granules characterize sparse or uncommon data patterns and provide stronger evidence of granular-ball outlierness.
+Subsequently, the granular-ball outlier score is propagated to the samples within it to obtain sample-level outlier scores. For any $\boldsymbol{x} \in Q_i$, we define $OS(\boldsymbol{x}) = GBOS(Q_i)$. 
+DFAOD produces continuous outlier scores that quantify the relative outlierness of samples, with larger scores indicating stronger outlier evidence. The resulting scores directly support sample ranking and prioritization in practical outlier detection tasks. The score-based formulation also supports flexible binary outlier identification: a decision threshold $\xi$ can be configured according to the expected contamination level, acceptable false-alarm rate, or available inspection budget. This flexibility enables DFAOD to accommodate different operating requirements without changing the learned outlier scores.
+
+\begin{algorithm}[!ht]
+    \caption{DFAOD algorithm}\label{alg_DFAOD}
+    \LinesNumbered
+    \KwIn{Data matrix $\boldsymbol{D}$, conditional attribute set $C$, {cutoff parameter $\delta > 0$, regularization parameter $\lambda > 0$}, and attribute-wise aggregation operator $\mathcal{A}\in\{\mathrm{Max},\mathrm{Min},\mathrm{Multiply}\}$}
+    \KwOut{Sample-level outlier score vector $\boldsymbol{s}$}
+    Generate $Qs$ from $\boldsymbol{D}$ by Algorithm~\ref{alg_GB};\\
+    \tcc{{Reflexivity in Eq.~\eqref{eq_GB_relation} requires $\delta \ge \max_{c \in C}\operatorname{std}(c)$ on the centers of $Qs$.}}
+    $\boldsymbol{s}\leftarrow\boldsymbol{0}_{n\times1}$;\\
+   \For {any attribute $c \in C$}{
+        \For{any granular-ball $Q_i, Q_j \in Qs$} {
+            Compute $R_c^Q(Q_i,Q_j)$ by Eq.~\eqref{eq_GB_relation};\\
+        }
+        Compute $\hat{\boldsymbol{W}}_c^Q$ by {Eq.~\eqref{eq_LRM_closed}};\\
+        \For{any granular-ball $Q_i, Q_j \in Qs$} {
+            Compute $R_c^L(Q_i,Q_j)$ {by Eq.~\eqref{eq_RL}};\\
+            Compute $R_c^\ast(Q_i,Q_j)=\max\{R_c^Q(Q_i,Q_j),R_c^L(Q_i,Q_j)\}$;\\
+        }
+    }
+    
+    \For {any granular-ball $Q_i,Q_j \in Qs$} {
+        Compute {$R_C^\ast(Q_i,Q_j)=\mathcal{A}((R_c^\ast(Q_i,Q_j))_{c\in C})$};\\
+    }
+
+    \For {any granular-ball $Q_i \in Qs$} {
+        \For {any attribute $c \in C$} {
+            Compute $\alpha_{R_C^\ast}([Q_i]_c^\ast)$ by Eq.~\eqref{eq_accuracy};\\
+            Compute $OD([Q_i]_c^\ast)$ by Eq.~\eqref{eq_OD};\\
+            Compute $W_c(Q_i)$ by Eq.~\eqref{eq_OS};\\
+        }
+        Compute the granular-ball outlier score $GBOS(Q_i)$ by Eq.~\eqref{eq_OS};\\
+        \For {each sample $\boldsymbol{x}_j \in Q_i$} {
+            $s_j \leftarrow GBOS(Q_i)$;\\
+        }
+    }
+    
+    \Return $\boldsymbol{s}$.
+\end{algorithm}
+
+\subsection{Detection algorithm}
+Based on the outlier detection process described above, we formulate a concrete outlier detection algorithm, as illustrated in Algorithm~\ref{alg_DFAOD}. In this algorithm, we first generate granular-balls $Qs$ from the data matrix $\boldsymbol{D}$. Then, for each attribute, we construct the granular-ball fuzzy relation, the distribution-aware granular-ball relation, and the granular-ball fused fuzzy relation. Next, we compute the distribution-aware fuzzy approximation accuracy of different granular-ball fuzzy information granules and obtain granular-ball outlier scores through fuzzy approximation fusion. Finally, these scores are propagated to the samples within the corresponding granular-balls to derive sample-level outlier scores.
+Let $g=|Qs|$ denote the number of generated granular-balls and $m=|C|$ denote the number of attributes. {As analyzed in Section~4.1, granular-ball generation with exact pairwise farthest-sample search has a conservative upper bound of $O(n^2 m \log n)$ time under approximately balanced passes.} For each attribute, constructing the distance-based relation requires $O(g^2)$ time. {Directly inverting the $g\times g$ regularized Gram matrix in the general closed-form solution following Eq.~\eqref{eq_LRM_subset} would require $O(g^3)$ time. For a single attribute, $\boldsymbol{C}_c\boldsymbol{C}_c^\top$ has rank at most one, with rank zero when $\boldsymbol{C}_c=\boldsymbol{0}$. Equation~\eqref{eq_LRM_closed} therefore computes the coefficient matrix in $O(g^2)$ time without a matrix inversion.} The LRM construction over all attributes therefore requires $O(mg^2)$ time rather than $O(mg^3)$. Constructing the attribute-specific fused relations and aggregating them into $R_C^\ast$ also requires $O(mg^2)$ time. Computing the lower and upper approximations for all attributes and granular-balls requires $O(mg^3)$ time. {Consequently, the total time complexity under exact pairwise splitting is $O(n^2 m \log n + mg^2 + mg^3)$, which simplifies to $O(n^2 m \log n + mg^3)$, with the cubic fuzzy-approximation term $O(mg^3)$ dominating runtime in practice.} Thus, the practical computational cost is governed jointly by $n$, $m$, and $g$, rather than by $n$ alone.
+
+
+
+\section{Experimental results} \label{sec_exp}
+In this section, we conduct extensive experiments to validate the effectiveness of DFAOD and to examine its sensitivity to $\delta$ and the effects of different fusion strategies.
+
+\subsection{Experimental datasets}
+We collect 20 real-world benchmark datasets\footnote{https://github.com/BELLoney/Outlier-detection} widely used in unsupervised outlier detection studies. The detailed statistics of these datasets, including the numbers of samples, attributes, and outliers, are summarized in Table~\ref{tab_datasets}. These datasets cover diverse data characteristics with different scales and dimensionalities. Specifically, the number of samples ranges from 198 to 9172, the number of attributes varies from 6 to 166, and the number of outliers ranges from 9 to 2036. The outlier ratios range from 0.81\% to 31.64\% and remain relatively low in most datasets, reflecting the highly imbalanced nature of real-world outlier detection scenarios. Such diversity enables a comprehensive evaluation of the effectiveness and robustness of the proposed method under different data distributions and structural complexities.
+
+Among the 20 benchmark files, 12 are derived from classification datasets in the UCI Machine Learning Repository~\cite{kelly2023uci}, and the remaining eight are obtained from the Outlier Detection DataSets (ODDS) library~\cite{rayana2016odds,campos2016evaluation}. We directly use the fixed preprocessed files released in the above GitHub repository. According to its documented pipeline, missing entries are replaced by the most frequent value of the corresponding attribute, numerical attributes are normalized to $[0,1]$ by min--max scaling, and nominal attributes are integer encoded. The last column is the ground-truth label, where 1 and 0 denote outliers and inliers, respectively. For a downsampled \texttt{variant1} file, the designated outlier class is randomly reduced to the prescribed number in the file name, while all objects from the designated inlier classes are retained. Since the released files are used directly, our experimental code neither repeats class downsampling nor requires a dataset-construction seed. The exact class construction is reported in Table~\ref{tab_dataset_construction}, and the resulting outlier ratios are included in Table~\ref{tab_datasets}.
+
+\begin{table}[!ht]
+    \centering
+    \caption{Summary of the 20 real-world datasets for unsupervised outlier detection, along with their key characteristics.}
+    \label{tab_datasets}
+    {
+    \resizebox{0.82\linewidth}{!}{
+        \begin{tabular}{c|lccccc}
+        \toprule[1.25pt]
+        \textbf{No.} & \textbf{Datasets} & \textbf{Abbr.} & \textbf{\# Samples} & \textbf{\# Attributes} & \textbf{\# Outliers} & \textbf{\% Outlier ratios} \\
+        \midrule
+1 & Chess\_nowin\_185\_variant1          & Chess & 1854 & 36  & 185  & 9.98\%  \\
+2 & Monks\_0\_12\_variant1               & Monk1 & 240  & 6   & 12   & 5.00\%  \\
+3 & Vote\_republican\_29\_variant1        & Vote  & 296  & 16  & 29   & 9.80\%  \\
+4 & Cardio                                 & Card  & 1831 & 21  & 176  & 9.61\%  \\
+5 & Ecoli                                  & Ecoli & 336  & 7   & 9    & 2.68\%  \\
+6 & Glass                                  & Glass & 214  & 9   & 9    & 4.21\%  \\
+7 & Ionosphere\_b\_24\_variant1           & Iono  & 249  & 34  & 24   & 9.64\%  \\
+8 & Musk                                   & Musk  & 3062 & 166 & 97   & 3.17\%  \\
+9 & Pendigits                              & Pend  & 6870 & 16  & 156  & 2.27\%  \\
+10 & Satellite                             & Sate  & 6435 & 36  & 2036 & 31.64\% \\
+11 & Spambase\_spam\_56\_variant1          & Spam  & 2844 & 57  & 56   & 1.97\%  \\
+12 & Thyroid                               & Thyr1 & 3772 & 6   & 93   & 2.47\%  \\
+13 & Vertebral                             & Vert  & 240  & 6   & 30   & 12.50\% \\
+14 & Waveform\_0\_100\_variant1            & Wave  & 3443 & 21  & 100  & 2.90\%  \\
+15 & Wbc\_malignant\_39\_variant1          & Wbc   & 483  & 9   & 39   & 8.07\%  \\
+16 & Wpbc\_variant1                        & Wpbc  & 198  & 33  & 47   & 23.74\% \\
+17 & Annealing\_variant1                   & Ann   & 798  & 38  & 42   & 5.26\%  \\
+18 & Bands\_band\_42\_variant1             & Band  & 354  & 39  & 42   & 11.86\% \\
+19 & Sick\_sick\_35\_variant1              & Sick  & 3576 & 29  & 35   & 0.98\%  \\
+20 & Thyroid\_disease\_variant1            & Thyr2 & 9172 & 28  & 74   & 0.81\%  \\
+        \bottomrule[1.25pt]
+        \end{tabular}}
+    }
+\end{table}
+
+\begin{table}[!ht]
+    \centering
+    \caption{Original sources and exact outlier-class construction of the experimental datasets. Counts in parentheses denote the final numbers of inliers/outliers in the fixed files used in our experiments.}
+    \label{tab_dataset_construction}
+    {\scriptsize
+    \renewcommand{\arraystretch}{1.08}
+    \begin{tabular}{p{0.19\linewidth}p{0.09\linewidth}p{0.63\linewidth}}
+        \toprule[1.25pt]
+        \textbf{Datasets} & \textbf{Sources} & \textbf{Construction strategies} \\
+        \midrule
+        Chess & UCI & The nowin class is treated as the outlier class and downsampled to 185 objects, while the win class is treated as the inlier class (1669/185). \\
+        Monk1 & UCI & Class 0 is treated as the outlier class and downsampled to 12 objects, while class 1 is treated as the inlier class (228/12). \\
+        Vote & UCI & The republican class is treated as the outlier class and downsampled to 29 objects, while the democratic class is treated as the inlier class (267/29). \\
+        Iono & UCI & Class b is treated as the outlier class and downsampled to 24 objects, while class g is treated as the inlier class (225/24). \\
+        Spam & UCI & The spam class is treated as the outlier class and downsampled to 56 objects, while the non-spam class is treated as the inlier class (2788/56). \\
+        Wave & UCI & Class 0 is treated as the outlier class and downsampled to 100 objects, while classes 1 and 2 are treated as the inlier classes (3343/100). \\
+        Wbc & UCI & Following the repository construction, 202 malignant objects and 14 benign objects are removed; the remaining malignant and benign objects are treated as outliers and inliers, respectively (444/39). \\
+        Wpbc & UCI & Class R is treated as the outlier class, while class N is treated as the inlier class; no downsampling is performed (151/47). \\
+        Ann & UCI & Classes 1 and U are treated as the outlier classes, while the remaining classes are treated as the inlier classes (756/42). \\
+        Band & UCI & The band class is treated as the outlier class and downsampled to 42 objects, while the non-band class is treated as the inlier class (312/42). \\
+        Sick & UCI & The sick class is treated as the outlier class and downsampled to 35 objects, while the non-sick class is treated as the inlier class (3541/35). \\
+        Thyr2 & UCI & Classes SVHD and WEST are treated as the outlier classes, while the remaining classes are treated as the inlier classes (9098/74). \\
+        Card, Ecoli, Glass, Musk, Pend, Sate, Thyr1, and Vert & ODDS & The binary ground-truth labels released by ODDS are used unchanged: objects labeled 1 and 0 are treated as outliers and inliers, respectively, and no resampling is performed. The exact counts and ratios are given in Table~\ref{tab_datasets}. \\
+        \bottomrule[1.25pt]
+    \end{tabular}
+    }
+\end{table}
+
+\begin{figure*}[!htb]
+    \centering
+    {
+        \subfigure[Chess]{\includegraphics[width=0.24\textwidth]{chess_nowin_185_variant1_ROC.pdf}}
+        \subfigure[Monk1]{\includegraphics[width=0.24\textwidth]{monks_0_12_variant1_ROC.pdf}}
+        \subfigure[Vote]{\includegraphics[width=0.24\textwidth]{vote_republican_29_variant1_ROC.pdf}}
+        \subfigure[Card]{\includegraphics[width=0.24\textwidth]{cardio_ROC.pdf}}\\
+
+        \subfigure[Ecoli]{\includegraphics[width=0.24\textwidth]{ecoli_ROC.pdf}}
+        \subfigure[Glass]{\includegraphics[width=0.24\textwidth]{glass_ROC.pdf}}
+        \subfigure[Iono]{\includegraphics[width=0.24\textwidth]{ionosphere_b_24_variant1_ROC.pdf}}
+        \subfigure[Musk]{\includegraphics[width=0.24\textwidth]{musk_ROC.pdf}}\\
+
+        \subfigure[Pend]{\includegraphics[width=0.24\textwidth]{pendigits_ROC.pdf}}
+        \subfigure[Sate]{\includegraphics[width=0.24\textwidth]{satellite_ROC.pdf}}
+        \subfigure[Spam]{\includegraphics[width=0.24\textwidth]{spambase_spam_56_variant1_ROC.pdf}}
+        \subfigure[Thyr1]{\includegraphics[width=0.24\textwidth]{thyroid_ROC.pdf}}\\
+
+        \subfigure[Vert]{\includegraphics[width=0.24\textwidth]{vertebral_ROC.pdf}}
+        \subfigure[Wave]{\includegraphics[width=0.24\textwidth]{waveform_0_100_variant1_ROC.pdf}}
+        \subfigure[Wbc]{\includegraphics[width=0.24\textwidth]{wbc_malignant_39_variant1_ROC.pdf}}
+        \subfigure[Wpbc]{\includegraphics[width=0.24\textwidth]{wpbc_variant1_ROC.pdf}}\\
+
+        \subfigure[Ann]{\includegraphics[width=0.24\textwidth]{annealing_variant1_ROC.pdf}}
+        \subfigure[Band]{\includegraphics[width=0.24\textwidth]{bands_band_42_variant1_ROC.pdf}}
+        \subfigure[Sick]{\includegraphics[width=0.24\textwidth]{sick_sick_35_variant1_ROC.pdf}}
+        \subfigure[Thyr2]{\includegraphics[width=0.24\textwidth]{thyroid_disease_variant1_ROC.pdf}}\\
+
+    \caption{ROC curves of 18 methods on 20 datasets. For IForest, DeepSVDD, and DIF, the mean ROC curves over five independent runs are reported.}
+    \label{fig_roc}
+    }
+\end{figure*}
+
+
+
+\subsection{Experimental settings}
+To comprehensively evaluate the effectiveness of DFAOD, we compare it with 17 representative baseline methods: Local Outlier Factor (LOF)~\cite{breunig2000lof}, Local Distance-based Outlier Factor (LDOF)~\cite{zhang2009new}, Local Outlier Probabilities (LoOP)~\cite{kriegel2009loop}, SEQuence-based outlier detection (SEQ)~\cite{jiang2009some}, Isolation Forest (IForest)~\cite{liu2008isolation}, Outlier Detection based on Granular Computing and Rough set theory (ODGrCR)~\cite{jiang2015outlier}, reverse uNreaChability-based outlier detection (NC)~\cite{li2016efficient}, Deep Support Vector Data Description (DeepSVDD)~\cite{ruff2018deep}, COPula-based Outlier Detection (COPOD)~\cite{li2020copod}, Empirical Cumulative distribution functions-based Outlier Detection (ECOD)~\cite{li2022ecod}, Rotation-based Outlier Detection (ROD)~\cite{almardeny2020novel}, Deep Isolation Forest (DIF)~\cite{xu2023deep}, Fuzzy Rough Granules-based Outlier Detection (FRGOD)~\cite{yuan2021outlier}, Granular-Ball Fuzzy Rough sets-based outlier Detection (GBFRD)~\cite{su2024detecting}, Granular-Ball Neighborhood Outlier Detection (GBNOD)~\cite{su2025gbnod}, Natural neighbor fuzzy approximations with Granular-ball representation for Outlier Detection (NGOD)~\cite{su2026natural}, and Granular-ball Fuzzy outlier detection with Dual Multi-granularity awareness (GFDM)~\cite{huang2027dual}.
+DFAOD operates on numerical features, so we apply min--max scaling to integer-encoded nominal attributes before granular-ball generation. We apply the same scaling to these attributes for baselines that also require numerical inputs.
+
+To establish a fully unsupervised evaluation protocol, the class labels are not used to select hyperparameters, fusion strategies, or decision thresholds. Each baseline method adopts the recommended hyperparameter setting provided in its original publication or public implementation across all datasets. For DFAOD, we set $\delta=1.8$ and use Min attribute-wise aggregation on all datasets. {The preprocessed feature values lie in $[0,1]$, and their granular-ball center coordinates lie in the same interval. For $g\ge2$, the sample standard deviation of the center coordinates on each attribute satisfies $\operatorname{std}(c)\le \tfrac12\sqrt{g/(g-1)}\le 1/\sqrt{2}$. The default $\delta=1.8$ therefore satisfies the reflexivity condition on all benchmark datasets. The effects of $\delta$ and the attribute-wise aggregation operator are examined below.} Since IForest, DeepSVDD, and DIF involve stochastic procedures, each of them is independently executed five times using the random seeds $\{0,1,2,3,4\}$, and its performance is reported as the mean $\pm$ standard deviation. The other methods are deterministic under the adopted settings and are executed once on each dataset.
+
+We employ the Receiver Operating Characteristic (ROC) curve, the Area Under the ROC Curve (AUC), Average Precision (AP), and the F1-score as evaluation criteria. The ROC curve characterizes the trade-off between the true-positive rate and false-positive rate over different score thresholds, while AUC summarizes the overall ranking capability of a detector. AP summarizes the precision--recall relationship and is particularly informative for highly imbalanced datasets. To compute the F1-score without selecting a threshold from the ground-truth labels, we adopt a fixed top-10\% decision rule for every method and dataset: {specifically, we sort all $n$ samples in ascending order of their outlier scores using a deterministic stable merge sort and predict the last $n_{\mathrm{pred}} = \max(1, \lceil 0.10\,n \rceil)$ samples as outliers, with the remaining samples predicted as inliers. When tied outlier scores, such as samples belonging to the same granular-ball, straddle the top-10\% boundary, the stable sort breaks ties deterministically in favor of larger original sample indices so that exactly $n_{\mathrm{pred}}$ samples are predicted as outliers.} The ground-truth labels are used only after score generation and binary prediction to calculate the evaluation metrics.
+
+
+\subsection{Performance evaluation}
+Fig.~\ref{fig_roc} presents the ROC curves of the 18 methods on the 20 datasets, while Tables~\ref{tab_AUC}--\ref{tab_f1} provide the corresponding quantitative comparisons in terms of AUC, AP, and F1-score.
+
+\begin{table*}[!ht]
+\centering
+\caption{AUC results of 18 methods on 20 datasets. Results for stochastic methods are reported as mean $\pm$ standard deviation over five independent runs. The best results are highlighted in \textbf{bold}.}\label{tab_AUC}
+{
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{c|*{18}{c}}
+\toprule[1.25pt]
+\textbf{Datasets} & \textbf{LOF} & \textbf{LDOF} & \textbf{LoOP} & \textbf{SEQ} & \textbf{IForest} & \textbf{ODGrCR} & \textbf{NC} & \textbf{DeepSVDD} & \textbf{COPOD} & \textbf{ECOD} & \textbf{ROD} & \textbf{DIF} & \textbf{FRGOD} & \textbf{GBFRD} & \textbf{GBNOD} & \textbf{NGOD} & \textbf{GFDM} & \textbf{DFAOD} \\
+\midrule
+Chess & 0.874 & 0.807 & 0.794 & 0.884 & \textbf{0.911$\pm$0.004} & 0.887 & 0.841 & 0.767$\pm$0.053 & 0.890 & 0.889 & 0.891 & 0.621$\pm$0.014 & 0.887 & 0.901 & 0.805 & 0.842 & 0.827 & 0.851 \\
+Monk1 & 0.964 & 0.931 & 0.953 & 0.980 & 0.986$\pm$0.003 & \textbf{0.996} & 0.838 & 0.826$\pm$0.075 & 0.959 & 0.957 & 0.762 & 0.703$\pm$0.033 & 0.887 & 0.879 & 0.957 & 0.886 & 0.708 & 0.972 \\
+Vote & 0.267 & 0.597 & 0.500 & \textbf{0.995} & 0.594$\pm$0.007 & \textbf{0.995} & 0.349 & 0.974$\pm$0.021 & \textbf{0.995} & \textbf{0.995} & \textbf{0.995} & 0.749$\pm$0.010 & \textbf{0.995} & \textbf{0.995} & 0.990 & 0.993 & 0.971 & 0.994 \\
+Card & 0.606 & 0.580 & 0.600 & 0.766 & 0.932$\pm$0.013 & 0.748 & 0.583 & 0.885$\pm$0.056 & 0.922 & 0.935 & 0.932 & 0.935$\pm$0.007 & 0.935 & 0.931 & 0.928 & \textbf{0.945} & 0.920 & 0.927 \\
+Ecoli & 0.847 & 0.469 & 0.583 & 0.793 & 0.869$\pm$0.008 & 0.799 & 0.652 & 0.848$\pm$0.041 & 0.809 & 0.781 & 0.613 & 0.866$\pm$0.006 & 0.869 & 0.880 & 0.592 & 0.882 & \textbf{0.893} & 0.807 \\
+Glass & 0.804 & 0.581 & 0.742 & 0.694 & 0.702$\pm$0.019 & 0.678 & 0.543 & 0.635$\pm$0.084 & 0.645 & 0.621 & 0.738 & 0.787$\pm$0.014 & 0.572 & 0.514 & 0.446 & 0.653 & \textbf{0.814} & 0.651 \\
+Iono & 0.989 & 0.985 & 0.992 & 0.968 & \textbf{1.000$\pm$0.000} & 0.976 & 0.943 & 0.963$\pm$0.035 & 0.995 & 0.994 & 0.987 & \textbf{1.000$\pm$0.001} & 0.998 & 0.995 & 0.995 & 0.997 & \textbf{1.000} & 0.992 \\
+Musk & 0.434 & 0.566 & 0.491 & 0.794 & 0.999$\pm$0.001 & 0.767 & 0.399 & 0.955$\pm$0.058 & 0.946 & 0.956 & 0.973 & 0.974$\pm$0.018 & \textbf{1.000} & 0.990 & 0.998 & 0.994 & 0.957 & \textbf{1.000} \\
+Pend & 0.526 & 0.608 & 0.541 & 0.922 & 0.940$\pm$0.015 & 0.913 & 0.533 & 0.853$\pm$0.107 & 0.905 & 0.927 & \textbf{0.948} & 0.939$\pm$0.009 & 0.941 & 0.946 & 0.940 & 0.939 & 0.926 & 0.929 \\
+Sate & 0.520 & 0.465 & 0.495 & 0.777 & 0.696$\pm$0.022 & 0.787 & 0.500 & 0.617$\pm$0.073 & 0.633 & 0.583 & 0.513 & 0.743$\pm$0.006 & 0.616 & 0.638 & 0.597 & 0.624 & 0.633 & \textbf{0.798} \\
+Spam & 0.800 & 0.726 & 0.500 & 0.787 & \textbf{0.822$\pm$0.021} & 0.790 & 0.694 & 0.736$\pm$0.023 & 0.815 & 0.812 & 0.736 & 0.699$\pm$0.015 & 0.782 & 0.716 & 0.693 & 0.672 & 0.697 & 0.699 \\
+Thyr1 & 0.693 & 0.710 & 0.630 & 0.862 & \textbf{0.978$\pm$0.003} & 0.829 & 0.684 & 0.962$\pm$0.005 & 0.939 & 0.977 & 0.977 & 0.963$\pm$0.004 & 0.955 & 0.887 & 0.914 & 0.879 & 0.822 & 0.910 \\
+Vert & 0.471 & 0.528 & 0.532 & 0.441 & 0.360$\pm$0.031 & 0.414 & 0.448 & 0.379$\pm$0.037 & 0.335 & 0.420 & 0.390 & 0.501$\pm$0.026 & 0.344 & 0.370 & 0.342 & 0.360 & 0.368 & \textbf{0.537} \\
+Wave & 0.722 & 0.659 & 0.671 & 0.704 & 0.706$\pm$0.015 & 0.726 & 0.648 & 0.583$\pm$0.143 & 0.734 & 0.608 & 0.670 & \textbf{0.738$\pm$0.021} & 0.683 & 0.624 & 0.681 & 0.693 & 0.654 & 0.727 \\
+Wbc & 0.442 & 0.709 & 0.500 & 0.996 & 0.996$\pm$0.001 & 0.996 & 0.631 & 0.990$\pm$0.006 & 0.996 & 0.996 & 0.985 & 0.866$\pm$0.014 & 0.996 & \textbf{0.997} & 0.994 & \textbf{0.997} & 0.996 & 0.996 \\
+Wpbc & 0.516 & 0.450 & 0.463 & 0.548 & 0.490$\pm$0.012 & \textbf{0.553} & 0.483 & 0.476$\pm$0.048 & 0.523 & 0.481 & 0.486 & 0.477$\pm$0.028 & 0.502 & 0.443 & 0.470 & 0.473 & 0.431 & 0.454 \\
+Ann & 0.530 & 0.627 & 0.540 & 0.782 & 0.787$\pm$0.013 & 0.734 & 0.625 & 0.688$\pm$0.081 & 0.797 & 0.787 & 0.712 & \textbf{0.801$\pm$0.026} & 0.703 & 0.762 & 0.605 & 0.795 & 0.747 & 0.799 \\
+Band & 0.673 & 0.546 & 0.625 & 0.693 & \textbf{0.766$\pm$0.019} & 0.696 & 0.656 & 0.644$\pm$0.072 & 0.748 & 0.750 & 0.661 & 0.760$\pm$0.035 & 0.759 & 0.765 & 0.666 & 0.735 & 0.721 & 0.763 \\
+Sick & 0.733 & 0.723 & 0.776 & 0.890 & 0.879$\pm$0.012 & 0.870 & 0.756 & 0.806$\pm$0.020 & 0.839 & 0.883 & \textbf{0.927} & 0.834$\pm$0.019 & 0.835 & 0.859 & 0.793 & 0.858 & 0.807 & 0.851 \\
+Thyr2 & 0.504 & 0.522 & 0.512 & 0.591 & 0.608$\pm$0.028 & 0.604 & 0.536 & \textbf{0.673$\pm$0.026} & 0.611 & 0.581 & 0.533 & 0.661$\pm$0.003 & 0.611 & 0.642 & 0.560 & 0.645 & 0.641 & 0.651 \\
+\midrule
+\textbf{Average} & 0.646 & 0.639 & 0.622 & 0.793 & 0.801 & 0.788 & 0.617 & 0.763 & 0.802 & 0.797 & 0.771 & 0.781 & 0.793 & 0.787 & 0.748 & 0.793 & 0.777 & \textbf{0.815} \\
+\bottomrule[1.25pt]
+\end{tabular}%
+}
+}
+\end{table*}
+
+\begin{table*}[!ht]
+\centering
+\caption{AP results of 18 methods on 20 datasets. Results for stochastic methods are reported as mean $\pm$ standard deviation over five independent runs. The best results are highlighted in \textbf{bold}.}\label{tab_AP}
+{
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{c|*{18}{c}}
+\toprule[1.25pt]
+\textbf{Datasets} & \textbf{LOF} & \textbf{LDOF} & \textbf{LoOP} & \textbf{SEQ} & \textbf{IForest} & \textbf{ODGrCR} & \textbf{NC} & \textbf{DeepSVDD} & \textbf{COPOD} & \textbf{ECOD} & \textbf{ROD} & \textbf{DIF} & \textbf{FRGOD} & \textbf{GBFRD} & \textbf{GBNOD} & \textbf{NGOD} & \textbf{GFDM} & \textbf{DFAOD} \\
+\midrule
+Chess & \textbf{0.483} & 0.320 & 0.445 & 0.294 & 0.359$\pm$0.011 & 0.300 & 0.375 & 0.272$\pm$0.035 & 0.305 & 0.306 & 0.312 & 0.169$\pm$0.010 & 0.300 & 0.326 & 0.237 & 0.262 & 0.285 & 0.285 \\
+Monk1 & 0.463 & 0.477 & 0.544 & 0.741 & 0.796$\pm$0.054 & \textbf{0.938} & 0.202 & 0.308$\pm$0.118 & 0.619 & 0.715 & 0.129 & 0.118$\pm$0.031 & 0.362 & 0.353 & 0.695 & 0.588 & 0.446 & 0.742 \\
+Vote & 0.070 & 0.206 & 0.098 & 0.924 & 0.145$\pm$0.004 & 0.923 & 0.074 & 0.776$\pm$0.116 & 0.921 & 0.923 & \textbf{0.953} & 0.345$\pm$0.070 & 0.923 & 0.922 & 0.882 & 0.917 & 0.701 & 0.928 \\
+Card & 0.198 & 0.145 & 0.175 & 0.404 & 0.563$\pm$0.043 & 0.487 & 0.125 & 0.474$\pm$0.123 & 0.578 & 0.567 & 0.554 & 0.612$\pm$0.037 & 0.605 & 0.623 & 0.581 & 0.645 & 0.572 & \textbf{0.670} \\
+Ecoli & 0.225 & 0.145 & 0.050 & 0.585 & 0.567$\pm$0.024 & 0.585 & 0.051 & 0.628$\pm$0.100 & 0.161 & 0.187 & 0.052 & 0.465$\pm$0.050 & 0.456 & 0.649 & 0.037 & 0.613 & 0.598 & \textbf{0.751} \\
+Glass & 0.141 & 0.083 & 0.122 & 0.071 & 0.107$\pm$0.010 & 0.069 & 0.072 & 0.075$\pm$0.020 & 0.065 & 0.115 & 0.105 & \textbf{0.153$\pm$0.034} & 0.088 & 0.059 & 0.081 & 0.079 & 0.125 & 0.072 \\
+Iono & 0.865 & 0.837 & 0.893 & 0.704 & \textbf{0.999$\pm$0.001} & 0.814 & 0.487 & 0.805$\pm$0.144 & 0.960 & 0.948 & 0.907 & 0.995$\pm$0.007 & 0.983 & 0.975 & 0.975 & 0.980 & 0.997 & 0.945 \\
+Musk & 0.061 & 0.215 & 0.089 & 0.068 & 0.977$\pm$0.035 & 0.061 & 0.040 & 0.544$\pm$0.258 & 0.343 & 0.492 & 0.473 & 0.686$\pm$0.142 & \textbf{1.000} & 0.793 & 0.943 & 0.887 & 0.523 & \textbf{1.000} \\
+Pend & 0.049 & 0.046 & 0.048 & 0.188 & 0.249$\pm$0.065 & 0.196 & 0.026 & 0.191$\pm$0.160 & 0.182 & 0.266 & \textbf{0.337} & 0.222$\pm$0.041 & 0.233 & 0.224 & 0.265 & 0.223 & 0.219 & 0.169 \\
+Sate & 0.349 & 0.315 & 0.337 & 0.750 & 0.657$\pm$0.023 & \textbf{0.758} & 0.306 & 0.582$\pm$0.142 & 0.571 & 0.526 & 0.421 & 0.681$\pm$0.013 & 0.620 & 0.634 & 0.595 & 0.609 & 0.622 & 0.733 \\
+Spam & 0.052 & 0.042 & 0.020 & 0.061 & 0.112$\pm$0.025 & 0.064 & 0.035 & 0.081$\pm$0.018 & 0.181 & \textbf{0.182} & 0.091 & 0.050$\pm$0.012 & 0.066 & 0.043 & 0.040 & 0.038 & 0.041 & 0.044 \\
+Thyr1 & 0.058 & 0.053 & 0.040 & 0.274 & \textbf{0.518$\pm$0.050} & 0.182 & 0.043 & 0.445$\pm$0.087 & 0.179 & 0.468 & 0.484 & 0.449$\pm$0.040 & 0.395 & 0.153 & 0.201 & 0.174 & 0.160 & 0.209 \\
+Vert & 0.121 & 0.130 & 0.128 & 0.113 & 0.094$\pm$0.005 & 0.109 & 0.110 & 0.097$\pm$0.006 & 0.090 & 0.107 & 0.103 & 0.126$\pm$0.009 & 0.092 & 0.095 & 0.093 & 0.097 & 0.098 & \textbf{0.162} \\
+Wave & \textbf{0.078} & 0.061 & 0.065 & 0.053 & 0.059$\pm$0.003 & 0.056 & 0.043 & 0.042$\pm$0.016 & 0.058 & 0.042 & 0.050 & 0.075$\pm$0.002 & 0.053 & 0.043 & 0.050 & 0.048 & 0.047 & 0.064 \\
+Wbc & 0.070 & 0.145 & 0.081 & 0.925 & 0.961$\pm$0.012 & 0.930 & 0.102 & 0.876$\pm$0.069 & 0.946 & 0.946 & 0.825 & 0.233$\pm$0.019 & 0.955 & \textbf{0.965} & 0.939 & \textbf{0.965} & 0.950 & 0.952 \\
+Wpbc & 0.231 & 0.226 & 0.219 & 0.251 & 0.227$\pm$0.005 & \textbf{0.257} & 0.227 & 0.232$\pm$0.031 & 0.237 & 0.217 & 0.217 & 0.221$\pm$0.009 & 0.234 & 0.223 & 0.230 & 0.229 & 0.217 & 0.216 \\
+Ann & 0.052 & 0.076 & 0.053 & 0.139 & 0.186$\pm$0.029 & 0.114 & 0.070 & 0.102$\pm$0.023 & 0.179 & 0.203 & 0.112 & 0.209$\pm$0.054 & 0.117 & 0.149 & 0.119 & 0.174 & \textbf{0.355} & 0.227 \\
+Band & 0.217 & 0.155 & 0.198 & 0.190 & 0.239$\pm$0.015 & 0.200 & 0.195 & 0.175$\pm$0.032 & 0.232 & 0.231 & 0.161 & 0.258$\pm$0.029 & 0.219 & 0.221 & 0.189 & \textbf{0.264} & 0.240 & 0.240 \\
+Sick & 0.026 & 0.034 & 0.035 & 0.045 & 0.062$\pm$0.012 & 0.040 & 0.027 & 0.058$\pm$0.004 & 0.034 & 0.054 & \textbf{0.206} & 0.037$\pm$0.006 & 0.028 & 0.033 & 0.022 & 0.034 & 0.027 & 0.031 \\
+Thyr2 & 0.009 & 0.009 & 0.010 & 0.010 & 0.010$\pm$0.001 & 0.010 & 0.011 & \textbf{0.013$\pm$0.001} & 0.010 & 0.009 & 0.009 & \textbf{0.013$\pm$0.001} & 0.010 & 0.011 & 0.012 & 0.012 & 0.011 & 0.012 \\
+\midrule
+\textbf{Average} & 0.191 & 0.186 & 0.183 & 0.340 & 0.394 & 0.355 & 0.131 & 0.339 & 0.343 & 0.375 & 0.325 & 0.306 & 0.387 & 0.375 & 0.359 & 0.392 & 0.362 & \textbf{0.423} \\
+\bottomrule[1.25pt]
+\end{tabular}%
+}
+}
+\end{table*}
+
+\begin{table*}[!ht]
+\centering
+\caption{F1-score results of 18 methods on 20 datasets. Results for stochastic methods are reported as mean $\pm$ standard deviation over five independent runs. The best results are highlighted in \textbf{bold}.}\label{tab_f1}
+{
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{c|*{18}{c}}
+\toprule[1.25pt]
+\textbf{Datasets} & \textbf{LOF} & \textbf{LDOF} & \textbf{LoOP} & \textbf{SEQ} & \textbf{IForest} & \textbf{ODGrCR} & \textbf{NC} & \textbf{DeepSVDD} & \textbf{COPOD} & \textbf{ECOD} & \textbf{ROD} & \textbf{DIF} & \textbf{FRGOD} & \textbf{GBFRD} & \textbf{GBNOD} & \textbf{NGOD} & \textbf{GFDM} & \textbf{DFAOD} \\
+\midrule
+Chess & 0.458 & 0.388 & 0.491 & 0.264 & 0.395$\pm$0.026 & 0.270 & \textbf{0.517} & 0.309$\pm$0.049 & 0.275 & 0.286 & 0.324 & 0.194$\pm$0.022 & 0.259 & 0.307 & 0.302 & 0.291 & 0.324 & 0.356 \\
+Monk1 & \textbf{0.667} & 0.556 & 0.611 & \textbf{0.667} & \textbf{0.667$\pm$0.000} & \textbf{0.667} & 0.333 & 0.300$\pm$0.115 & 0.444 & 0.611 & 0.167 & 0.133$\pm$0.050 & 0.500 & 0.444 & 0.556 & 0.389 & 0.333 & 0.556 \\
+Vote & 0.000 & 0.271 & 0.034 & \textbf{0.915} & 0.163$\pm$0.028 & \textbf{0.915} & 0.034 & 0.752$\pm$0.091 & \textbf{0.915} & \textbf{0.915} & 0.881 & 0.393$\pm$0.030 & \textbf{0.915} & \textbf{0.915} & 0.881 & 0.848 & 0.712 & 0.881 \\
+Card & 0.233 & 0.172 & 0.211 & 0.433 & 0.526$\pm$0.047 & 0.489 & 0.272 & 0.480$\pm$0.131 & 0.533 & 0.522 & 0.544 & 0.551$\pm$0.043 & 0.533 & 0.567 & 0.506 & \textbf{0.639} & 0.550 & 0.594 \\
+Ecoli & \textbf{0.326} & 0.046 & 0.046 & \textbf{0.326} & \textbf{0.326$\pm$0.000} & \textbf{0.326} & 0.140 & 0.316$\pm$0.021 & 0.186 & 0.186 & 0.046 & \textbf{0.326$\pm$0.000} & \textbf{0.326} & \textbf{0.326} & 0.046 & \textbf{0.326} & \textbf{0.326} & \textbf{0.326} \\
+Glass & 0.129 & 0.129 & 0.129 & 0.000 & 0.116$\pm$0.029 & 0.000 & 0.129 & 0.065$\pm$0.000 & 0.065 & 0.129 & 0.129 & \textbf{0.168$\pm$0.035} & 0.065 & 0.065 & 0.065 & 0.065 & 0.129 & 0.065 \\
+Iono & 0.816 & 0.816 & 0.857 & 0.653 & 0.971$\pm$0.018 & 0.694 & 0.490 & 0.694$\pm$0.182 & 0.857 & 0.898 & 0.857 & \textbf{0.980$\pm$0.000} & 0.898 & 0.898 & 0.898 & 0.939 & \textbf{0.980} & 0.816 \\
+Musk & 0.059 & 0.158 & 0.099 & 0.050 & \textbf{0.480$\pm$0.000} & 0.030 & 0.035 & 0.401$\pm$0.120 & 0.356 & 0.381 & 0.436 & 0.437$\pm$0.041 & \textbf{0.480} & \textbf{0.480} & \textbf{0.480} & \textbf{0.480} & 0.366 & \textbf{0.480} \\
+Pend & 0.081 & 0.069 & 0.064 & 0.206 & 0.251$\pm$0.047 & 0.192 & 0.040 & 0.185$\pm$0.112 & 0.202 & 0.244 & \textbf{0.275} & 0.267$\pm$0.022 & 0.256 & 0.266 & 0.254 & 0.235 & 0.223 & 0.249 \\
+Sate & 0.197 & 0.172 & 0.183 & \textbf{0.481} & 0.448$\pm$0.007 & \textbf{0.481} & 0.109 & 0.413$\pm$0.123 & 0.405 & 0.390 & 0.333 & 0.411$\pm$0.007 & 0.460 & 0.457 & 0.442 & 0.431 & 0.445 & \textbf{0.481} \\
+Spam & 0.106 & 0.053 & 0.000 & 0.135 & 0.160$\pm$0.022 & 0.135 & 0.035 & 0.118$\pm$0.018 & \textbf{0.164} & \textbf{0.164} & 0.106 & 0.082$\pm$0.020 & 0.123 & 0.082 & 0.100 & 0.094 & 0.100 & 0.106 \\
+Thyr1 & 0.115 & 0.110 & 0.076 & 0.221 & 0.374$\pm$0.003 & 0.174 & 0.089 & 0.340$\pm$0.004 & 0.314 & \textbf{0.378} & \textbf{0.378} & 0.345$\pm$0.010 & 0.319 & 0.234 & 0.263 & 0.234 & 0.123 & 0.263 \\
+Vert & 0.074 & 0.111 & 0.074 & 0.000 & 0.022$\pm$0.020 & 0.000 & 0.074 & 0.007$\pm$0.017 & 0.000 & 0.037 & 0.074 & 0.089$\pm$0.033 & 0.000 & 0.000 & 0.037 & 0.037 & 0.000 & \textbf{0.148} \\
+Wave & \textbf{0.139} & 0.099 & 0.112 & 0.085 & 0.097$\pm$0.004 & 0.094 & 0.045 & 0.069$\pm$0.042 & 0.081 & 0.063 & 0.058 & 0.126$\pm$0.014 & 0.072 & 0.067 & 0.058 & 0.058 & 0.063 & 0.076 \\
+Wbc & 0.000 & 0.159 & 0.023 & 0.864 & 0.873$\pm$0.020 & 0.864 & 0.023 & 0.823$\pm$0.054 & 0.864 & 0.864 & 0.795 & 0.232$\pm$0.044 & \textbf{0.886} & 0.864 & 0.818 & 0.864 & 0.864 & \textbf{0.886} \\
+Wpbc & 0.090 & \textbf{0.119} & \textbf{0.119} & 0.090 & \textbf{0.119$\pm$0.000} & 0.090 & 0.090 & 0.084$\pm$0.068 & \textbf{0.119} & 0.060 & 0.090 & 0.078$\pm$0.016 & \textbf{0.119} & \textbf{0.119} & 0.090 & \textbf{0.119} & \textbf{0.119} & \textbf{0.119} \\
+Ann & 0.000 & 0.131 & 0.000 & 0.098 & 0.157$\pm$0.067 & 0.115 & 0.033 & 0.102$\pm$0.051 & 0.115 & 0.131 & 0.098 & 0.213$\pm$0.068 & 0.098 & 0.115 & 0.131 & 0.197 & \textbf{0.279} & 0.230 \\
+Band & \textbf{0.282} & 0.179 & 0.231 & 0.154 & 0.231$\pm$0.041 & 0.256 & 0.205 & 0.159$\pm$0.033 & 0.231 & 0.231 & 0.077 & 0.267$\pm$0.053 & 0.128 & 0.205 & 0.179 & \textbf{0.282} & 0.256 & 0.205 \\
+Sick & 0.056 & 0.076 & 0.061 & 0.051 & 0.076$\pm$0.010 & 0.051 & 0.056 & 0.046$\pm$0.012 & 0.061 & 0.097 & \textbf{0.122} & 0.057$\pm$0.017 & 0.025 & 0.036 & 0.015 & 0.046 & 0.036 & 0.041 \\
+Thyr2 & 0.020 & 0.020 & 0.020 & 0.016 & 0.014$\pm$0.003 & 0.018 & \textbf{0.032} & 0.015$\pm$0.004 & 0.016 & 0.010 & 0.016 & 0.025$\pm$0.005 & 0.014 & 0.014 & 0.012 & 0.014 & 0.014 & 0.018 \\
+\midrule
+\textbf{Average} & 0.192 & 0.192 & 0.172 & 0.285 & 0.323 & 0.293 & 0.139 & 0.284 & 0.310 & 0.330 & 0.290 & 0.269 & 0.324 & 0.323 & 0.307 & 0.329 & 0.312 & \textbf{0.345} \\
+\bottomrule[1.25pt]
+\end{tabular}%
+}
+}
+\end{table*}
+
+As reported in Table~\ref{tab_AUC}, DFAOD obtains the highest average AUC of 0.815. Its average AUC exceeds those of the closely related FRGOD, GBFRD, GBNOD, NGOD, and GFDM methods by 0.022, 0.028, 0.067, 0.022, and 0.038, respectively. The advantage is particularly evident on Sate and Vert, where DFAOD achieves higher AUC values than all five related methods. {These results demonstrate the overall ranking effectiveness of the complete DFAOD framework relative to the existing fuzzy-rough and granular-ball detectors.}
+
+Table~\ref{tab_AP} reports the AP results, which emphasize the ranking of outliers under class imbalance. DFAOD achieves the highest average AP of 0.423, improving upon FRGOD, GBFRD, GBNOD, NGOD, and GFDM by 0.036, 0.048, 0.064, 0.031, and 0.061, respectively. It also obtains the highest or tied-highest AP among these related methods on Card, Ecoli, Musk, and Vert. {These average AP gains demonstrate the competitive performance of the complete DFAOD framework under class imbalance, while the specific contribution of each internal component is isolated in the ablation analysis below.}
+
+Table~\ref{tab_f1} presents the F1-score results. DFAOD reaches the highest average F1-score of 0.345 and exceeds FRGOD, GBFRD, GBNOD, NGOD, and GFDM by 0.021, 0.022, 0.038, 0.016, and 0.033, respectively. Among these closely related methods, DFAOD achieves the highest or tied-highest F1-score on Chess, Ecoli, Musk, Sate, Vert, Wbc, and Wpbc, indicating that the proposed scoring mechanism maintains a favorable balance between outlier identification and false-positive control.
+
+Overall, DFAOD achieves the highest average AUC, AP, and F1-score among the 18 evaluated methods and {improves all three average metrics over the five most closely related fuzzy-rough and granular-ball detectors. This comparison demonstrates the overall effectiveness of the complete DFAOD framework; the component-level contribution of each module is further examined in the ablation analysis.}
+
+
+\subsection{Computational efficiency analysis}
+We evaluate runtime and peak memory consumption under a unified CPU environment using one thread. All methods are executed exclusively on the CPU, including the deep learning-based methods DeepSVDD and DIF, to ensure that their computational costs are measured under the same hardware conditions. A fixed method-specific warm-up is performed before measurement, and peak memory is recorded as the maximum resident set size of the process during execution.
+
+Table~\ref{tab_runtime} reports the runtime of every compared implementation on each dataset, while Table~\ref{tab_memory} provides the corresponding peak memory consumption. The sample-level DFAOD variant without granular-balls is included to directly examine the computational effect of replacing per-sample relation construction with granular-ball-based processing.
+
+\begin{table}[!htb]
+    \centering
+    \caption{Runtime (s) of the major baselines, DFAOD, and DFAOD without granular-balls on the 20 datasets.}
+    \label{tab_runtime}
+    {\scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{ccccccccccccccccc}
+        \toprule[1.25pt]
+        \textbf{Datasets} & \textbf{LOF} & \textbf{LDOF} & \textbf{LoOP} & \textbf{IForest} & \textbf{NC} & \textbf{DeepSVDD} & \textbf{COPOD} & \textbf{ECOD} & \textbf{DIF} & \textbf{FRGOD} & \textbf{GBFRD} & \textbf{GBNOD} & \textbf{NGOD} & \textbf{GFDM} & \textbf{DFAOD} & \textbf{DFAOD w/o GB} \\
+        \midrule
+        Chess & 0.027 & 0.626 & 0.052 & 0.222 & 0.521 & 5.737 & 0.014 & 0.014 & 10.228 & 37.920 & 51.369 & 22.134 & 1812.477 & 2.954 & 9.574 & 37.381 \\
+        Monk1 & 0.004 & 0.061 & 0.006 & 0.195 & 0.018 & 1.465 & 0.003 & 0.002 & 2.543 & 0.051 & 0.395 & 0.077 & 4.097 & 0.037 & 0.019 & 0.066 \\
+        Vote & 0.004 & 0.047 & 0.005 & 0.191 & 0.022 & 1.764 & 0.003 & 0.003 & 2.756 & 0.250 & 1.490 & 0.216 & 15.503 & 0.049 & 0.083 & 0.320 \\
+        Card & 0.031 & 0.751 & 0.047 & 0.182 & 0.305 & 5.456 & 0.009 & 0.011 & 10.097 & 116.426 & 49.695 & 13.460 & 1100.521 & 1.826 & 78.726 & 199.603 \\
+        Ecoli & 0.006 & 0.077 & 0.007 & 0.186 & 0.022 & 1.776 & 0.003 & 0.003 & 2.911 & 0.309 & 0.920 & 0.176 & 9.843 & 0.071 & 0.244 & 0.477 \\
+        Glass & 0.004 & 0.048 & 0.006 & 0.160 & 0.017 & 1.382 & 0.002 & 0.003 & 2.389 & 0.291 & 0.894 & 0.128 & 5.874 & 0.039 & 0.090 & 0.466 \\
+        Iono & 0.003 & 0.055 & 0.005 & 0.178 & 0.025 & 1.540 & 0.004 & 0.003 & 2.464 & 2.821 & 3.972 & 0.560 & 41.651 & 0.085 & 0.854 & 4.437 \\
+        Musk & 0.175 & 1.752 & 0.195 & 0.237 & 6.009 & 9.328 & 0.191 & 0.193 & 16.241 & 2676.072 & 1972.928 & 286.804 & 24777.144 & 73.506 & 3356.089 & 5245.667 \\
+        Pend & 0.286 & 7.343 & 0.329 & 0.371 & 1.176 & 18.617 & 0.041 & 0.036 & 34.320 & 21503.453 & 1114.797 & 113.315 & 9803.648 & 16.568 & 5068.614 & 53620.397 \\
+        Sate & 0.303 & 6.378 & 0.382 & 0.314 & 2.970 & 17.564 & 0.076 & 0.078 & 32.208 & 1007.971 & 1421.234 & 157.748 & 14030.043 & 24.742 & 1533.111 & 1835.942 \\
+        Spam & 0.086 & 1.406 & 0.115 & 0.224 & 1.306 & 8.270 & 0.046 & 0.047 & 15.084 & 628.830 & 304.756 & 68.618 & 5042.417 & 12.082 & 197.632 & 1149.205 \\
+        Thyr1 & 0.077 & 2.250 & 0.129 & 0.248 & 0.379 & 10.525 & 0.009 & 0.011 & 19.406 & 114.431 & 92.809 & 16.314 & 1224.379 & 2.655 & 148.339 & 249.622 \\
+        Vert & 0.003 & 0.060 & 0.006 & 0.151 & 0.018 & 1.493 & 0.002 & 0.003 & 2.654 & 0.539 & 0.627 & 0.102 & 4.086 & 0.039 & 0.064 & 0.961 \\
+        Wave & 0.093 & 2.081 & 0.127 & 0.257 & 1.322 & 9.417 & 0.027 & 0.028 & 17.838 & 1010.830 & 327.294 & 24.172 & 2082.972 & 4.055 & 305.664 & 2118.749 \\
+        Wbc & 0.009 & 0.066 & 0.014 & 0.179 & 0.038 & 2.147 & 0.003 & 0.002 & 3.359 & 0.481 & 1.793 & 0.268 & 13.797 & 0.092 & 0.135 & 0.684 \\
+        Wpbc & 0.003 & 0.046 & 0.005 & 0.177 & 0.018 & 1.451 & 0.004 & 0.004 & 2.399 & 1.392 & 3.004 & 0.296 & 19.188 & 0.047 & 0.180 & 2.341 \\
+        Ann & 0.010 & 0.201 & 0.017 & 0.195 & 0.086 & 3.092 & 0.007 & 0.006 & 5.177 & 6.613 & 13.890 & 6.002 & 462.260 & 0.721 & 2.305 & 7.681 \\
+        Band & 0.004 & 0.089 & 0.008 & 0.185 & 0.041 & 1.879 & 0.005 & 0.005 & 3.160 & 1.882 & 4.915 & 0.987 & 71.963 & 0.097 & 0.800 & 2.713 \\
+        Sick & 0.101 & 2.325 & 0.136 & 0.215 & 0.724 & 10.148 & 0.026 & 0.026 & 17.573 & 207.363 & 217.925 & 66.718 & 5415.387 & 8.906 & 126.354 & 338.447 \\
+        Thyr2 & 0.582 & 13.334 & 0.682 & 0.338 & 3.158 & 24.842 & 0.070 & 0.070 & 45.308 & 1755.451 & 1730.934 & 482.251 & 34722.311 & 57.676 & 1433.540 & 2477.919 \\
+        \midrule
+        \textbf{Average} & 0.090 & 1.950 & 0.114 & 0.220 & 0.909 & 6.895 & 0.027 & 0.027 & 12.406 & 1453.669 & 365.782 & 63.017 & 5032.978 & 10.312 & 613.121 & 3364.654 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table}
+
+\begin{table}[!htb]
+    \centering
+    \caption{Peak memory consumption (MiB) of the major baselines, DFAOD, and DFAOD without granular-balls on the 20 datasets.}
+    \label{tab_memory}
+    {\scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{ccccccccccccccccc}
+        \toprule[1.25pt]
+        \textbf{Datasets} & \textbf{LOF} & \textbf{LDOF} & \textbf{LoOP} & \textbf{IForest} & \textbf{NC} & \textbf{DeepSVDD} & \textbf{COPOD} & \textbf{ECOD} & \textbf{DIF} & \textbf{FRGOD} & \textbf{GBFRD} & \textbf{GBNOD} & \textbf{NGOD} & \textbf{GFDM} & \textbf{DFAOD} & \textbf{DFAOD w/o GB} \\
+        \midrule
+        Chess & 129.1 & 131.3 & 109.5 & 133.4 & 131.4 & 624.9 & 171.8 & 172.1 & 684.4 & 680.2 & 251.2 & 164.2 & 129.9 & 368.5 & 344.6 & 1150.9 \\
+        Monk1 & 127.1 & 102.7 & 107.5 & 133.4 & 100.3 & 620.7 & 168.5 & 168.3 & 625.7 & 102.5 & 114.1 & 134.7 & 102.5 & 134.5 & 99.6 & 104.2 \\
+        Vote & 127.9 & 102.4 & 108.8 & 132.8 & 100.8 & 621.7 & 168.7 & 168.2 & 627.8 & 107.5 & 116.4 & 134.7 & 102.6 & 134.6 & 102.6 & 113.6 \\
+        Card & 128.7 & 147.7 & 108.9 & 132.4 & 114.8 & 624.8 & 169.0 & 170.6 & 675.7 & 711.2 & 246.3 & 163.1 & 127.8 & 280.4 & 285.7 & 835.0 \\
+        Ecoli & 127.0 & 103.5 & 107.4 & 132.0 & 100.8 & 620.8 & 168.3 & 169.0 & 631.3 & 139.5 & 117.0 & 135.0 & 103.1 & 134.6 & 103.0 & 115.0 \\
+        Glass & 126.9 & 102.8 & 107.3 & 131.2 & 100.2 & 621.2 & 168.9 & 169.0 & 621.1 & 127.6 & 113.8 & 134.0 & 102.3 & 134.5 & 101.5 & 107.5 \\
+        Iono & 127.7 & 103.2 & 108.8 & 132.5 & 100.2 & 620.8 & 168.8 & 168.6 & 627.4 & 163.3 & 115.9 & 134.5 & 102.7 & 139.0 & 106.7 & 122.1 \\
+        Musk & 133.0 & 239.7 & 113.1 & 138.5 & 184.8 & 633.1 & 191.9 & 195.9 & 737.8 & 6515.3 & 486.8 & 222.2 & 190.7 & 2841.3 & 2909.0 & 12265.2 \\
+        Pend & 129.9 & 801.1 & 110.6 & 134.3 & 507.2 & 632.1 & 173.1 & 173.1 & 764.9 & 4753.5 & 1934.6 & 540.5 & 508.9 & 1419.7 & 1450.6 & 7602.4 \\
+        Sate & 130.5 & 703.8 & 111.3 & 134.7 & 458.5 & 632.4 & 177.7 & 181.0 & 768.3 & 7061.3 & 1709.9 & 492.6 & 460.8 & 1828.2 & 1849.8 & 12738.5 \\
+        Spam & 129.9 & 164.5 & 109.9 & 133.3 & 171.7 & 628.5 & 175.8 & 175.2 & 698.7 & 2309.8 & 430.7 & 205.6 & 174.1 & 726.9 & 757.8 & 3900.8 \\
+        Thyr1 & 127.7 & 276.6 & 108.7 & 132.0 & 223.1 & 625.8 & 169.4 & 169.4 & 701.3 & 975.6 & 662.6 & 256.2 & 224.7 & 347.8 & 419.8 & 1185.0 \\
+        Vert & 127.1 & 102.8 & 107.2 & 131.5 & 100.0 & 621.7 & 168.4 & 168.7 & 623.3 & 154.7 & 114.3 & 134.1 & 102.8 & 134.1 & 101.5 & 108.0 \\
+        Wave & 128.9 & 271.9 & 109.4 & 132.7 & 202.8 & 628.0 & 172.0 & 172.5 & 703.7 & 1561.2 & 574.9 & 236.4 & 204.4 & 398.4 & 436.7 & 2361.7 \\
+        Wbc & 127.1 & 102.9 & 107.5 & 131.2 & 100.4 & 621.6 & 168.8 & 168.9 & 635.1 & 120.9 & 122.0 & 135.3 & 103.8 & 134.9 & 104.0 & 133.2 \\
+        Wpbc & 127.9 & 102.9 & 108.3 & 131.7 & 100.1 & 620.8 & 168.6 & 168.9 & 626.7 & 135.5 & 114.8 & 133.9 & 102.5 & 135.8 & 102.6 & 115.0 \\
+        Ann & 128.7 & 109.1 & 108.7 & 132.4 & 104.5 & 623.3 & 169.7 & 169.6 & 653.0 & 374.0 & 139.9 & 140.4 & 109.0 & 190.8 & 165.2 & 334.2 \\
+        Band & 128.2 & 104.3 & 108.9 & 132.2 & 100.5 & 621.7 & 168.6 & 168.8 & 633.3 & 262.9 & 119.2 & 135.4 & 103.6 & 143.1 & 111.9 & 149.4 \\
+        Sick & 129.2 & 260.9 & 110.0 & 132.5 & 210.9 & 627.5 & 172.0 & 171.9 & 706.0 & 2058.9 & 609.6 & 245.3 & 213.2 & 776.9 & 842.8 & 3321.0 \\
+        Thyr2 & 131.0 & 1347.2 & 112.5 & 134.9 & 826.1 & 635.2 & 180.2 & 181.6 & 824.6 & 11674.9 & 3344.0 & 860.1 & 828.1 & 4262.1 & 4227.2 & 20640.3 \\
+        \midrule
+        \textbf{Average} & 128.7 & 269.1 & 109.2 & 133.0 & 202.0 & 625.3 & 172.0 & 172.6 & 678.5 & 1999.5 & 571.9 & 236.9 & 204.9 & 733.3 & 731.1 & 3370.2 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table}
+
+{Among the closely related fuzzy-rough methods, DFAOD requires less average runtime than sample-level FRGOD (1,453.669~s) and NGOD (5,032.978~s), as well as less peak memory than FRGOD, while its peak memory is comparable to GFDM. However, DFAOD remains substantially slower than lighter granular-ball baselines such as GBFRD (365.782~s), GBNOD (63.017~s), and GFDM (10.312~s), as well as conventional non-FRS baselines (e.g., LOF, IForest, COPOD, and ECOD, all under 1~s on average). Accordingly, the efficiency benefit of granular-ball processing in DFAOD should be understood specifically relative to its sample-level counterpart rather than as superiority over lighter granular-ball or conventional detectors: compared with DFAOD without granular-balls, the complete method reduces the average runtime from 3,364.654~s to 613.121~s (a 5.5$\times$ speedup) and the average peak memory consumption from 3,370.2~MiB to 731.1~MiB (a 4.6$\times$ reduction).}
+
+To further characterize the computational behavior of DFAOD, Table~\ref{tab_dfaod_complexity} reports the sample size $n$, number of attributes $m$, number of generated granular-balls $g=|Qs|$, compression ratio $g/n$, granular-ball generation time, LRM construction time, and total runtime on each dataset.
+
+\begin{table}[!htb]
+    \centering
+    \caption{Sample sizes $n$, numbers of attributes $m$, numbers of generated granular-balls $g=|Qs|$, compression ratios $g/n$, and measured granular-ball generation, LRM construction, and total runtime of DFAOD on the 20 datasets. All runtime values are reported in seconds.}
+    \label{tab_dfaod_complexity}
+    {\scriptsize
+    \setlength{\tabcolsep}{4.0pt}
+    \resizebox{0.7\textwidth}{!}{
+    \begin{tabular}{cccccccc}
+        \toprule[1.25pt]
+        \textbf{Datasets} & \textbf{$n$} & \textbf{$m$} & \textbf{$g=|Qs|$} & \textbf{$g/n$ (\%)} & \textbf{GB time (s)} & \textbf{LRM time (s)} & \textbf{Total time (s)} \\
+        \midrule
+        Chess & 1854 & 36 & 858 & 46.3 & 0.522 & 1.105 & 9.574 \\
+        Monk1 & 240 & 6 & 31 & 12.9 & 0.013 & 0.001 & 0.019 \\
+        Vote & 296 & 16 & 119 & 40.2 & 0.028 & 0.005 & 0.083 \\
+        Card & 1831 & 21 & 868 & 47.4 & 0.499 & 0.572 & 78.726 \\
+        Ecoli & 336 & 7 & 142 & 42.3 & 0.044 & 0.002 & 0.244 \\
+        Glass & 214 & 9 & 98 & 45.8 & 0.030 & 0.002 & 0.090 \\
+        Iono & 249 & 34 & 132 & 53.0 & 0.040 & 0.010 & 0.854 \\
+        Musk & 3062 & 166 & 1440 & 47.0 & 4.752 & 17.698 & 3356.089 \\
+        Pend & 6870 & 16 & 2900 & 42.2 & 4.359 & 6.241 & 5068.614 \\
+        Sate & 6435 & 36 & 2350 & 36.5 & 5.391 & 7.993 & 1533.111 \\
+        Spam & 2844 & 57 & 1122 & 39.5 & 3.044 & 2.076 & 197.632 \\
+        Thyr1 & 3772 & 6 & 1693 & 44.9 & 1.228 & 0.522 & 148.339 \\
+        Vert & 240 & 6 & 100 & 41.7 & 0.027 & 0.001 & 0.064 \\
+        Wave & 3443 & 21 & 1171 & 34.0 & 1.080 & 0.791 & 305.664 \\
+        Wbc & 483 & 9 & 150 & 31.1 & 0.056 & 0.003 & 0.135 \\
+        Wpbc & 198 & 33 & 91 & 46.0 & 0.023 & 0.005 & 0.180 \\
+        Ann & 798 & 38 & 415 & 52.0 & 0.155 & 0.171 & 2.305 \\
+        Band & 354 & 39 & 163 & 46.0 & 0.042 & 0.014 & 0.800 \\
+        Sick & 3576 & 29 & 1591 & 44.5 & 2.228 & 2.105 & 126.354 \\
+        Thyr2 & 9172 & 28 & 4107 & 44.8 & 13.033 & 16.732 & 1433.540 \\
+        \midrule
+        \textbf{Average} & 2313.4 & 30.7 & 977.1 & 41.9 & 1.830 & 2.802 & 613.121 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table}
+
+The generated granular-ball counts range from 31 to 4,107, and the ratios $g/n$ range from 12.9\% to 53.0\%, with an average of 41.9\%. Therefore, the relation domain is consistently smaller than the original sample set. The LRM time increases jointly with $m$ and $g$: a larger $g$ enlarges each $g\times g$ coefficient matrix, while a larger $m$ increases the number of such matrices to be constructed. For example, the relatively high LRM time on Musk is associated with its 166 attributes even though its $g$ is lower than that of Pend. This behavior is consistent with the $O(mg^2)$ LRM construction derived above. {More importantly, Table~\ref{tab_dfaod_complexity} pinpoints the primary computational bottleneck of DFAOD: granular-ball generation and LRM construction average only 1.830~s and 2.802~s, respectively, whereas total runtime averages 613.121~s. Over 99\% of the runtime is therefore consumed by the $O(mg^3)$ fuzzy lower and upper approximation stage.}
+
+We further examine the scalability of DFAOD on synthetic datasets with a fixed dimensionality of 20 and an outlier ratio of 5\%, while increasing the sample size from 1,000 to 10,000. The number of granular-balls increases from 386 to 3,530 over this range. DFAOD without granular-balls is included to evaluate the effectiveness and computational benefit of granular-ball representation under the same data-generation setting.
+
+\begin{figure*}[!htb]
+    \centering
+    \subfigure[AUC]{\includegraphics[width=0.32\textwidth]{DFAOD_scaling_auc.pdf}}
+    \subfigure[Runtime]{\includegraphics[width=0.32\textwidth]{DFAOD_scaling_runtime.pdf}}
+    \subfigure[Peak memory consumption]{\includegraphics[width=0.32\textwidth]{DFAOD_scaling_memory.pdf}}
+    \caption{Scalability comparison between DFAOD and DFAOD without granular-balls as the sample size increases: (a) AUC; (b) runtime; and (c) peak memory consumption. The runtime and peak memory consumption are shown on logarithmic scales.}
+    \label{fig_scaling_analysis}
+\end{figure*}
+
+As shown in Fig.~\ref{fig_scaling_analysis}, DFAOD maintains stable detection performance and consistently yields higher AUC values than the sample-level variant as the sample size increases. With the growth of $n$ and the corresponding increase in the number of granular-balls $g$, both runtime and peak memory consumption increase; however, their growth remains substantially lower than that of the sample-level variant. {Nevertheless, because $g$ grows roughly linearly with $n$ ($g/n \approx 35\%\text{--}45\%$), the $O(mg^3)$ fuzzy-approximation stage still exhibits cubic scaling in $g$, which restricts single-thread CPU scalability to moderate sample sizes (up to 10,000 samples in our experiments). Addressing this cubic bottleneck through sparse or truncated approximations, coarser granular-ball stopping criteria, or parallel/GPU acceleration is therefore necessary for large-scale deployment.}
+
+
+\subsection{Statistical analysis}
+We employ the Friedman test with the Iman--Davenport correction to examine whether the 18 methods exhibit statistically different performance across the 20 datasets. Once the null hypothesis of equivalent performance is rejected, the Nemenyi post-hoc test is used to compare their average ranks \cite{su2024detecting,su2025fusing,su2025identifying,su2026natural}. For two methods, a difference in average rank greater than the Critical Difference (CD) indicates a statistically significant difference. In Table~\ref{tab:friedman_selected}, $\mathrm{df}_1$ and $\mathrm{df}_2$ denote the numerator and denominator degrees of freedom of the Iman--Davenport $F$ statistic, respectively. For $N$ datasets and $K$ methods, the degrees of freedom are $\mathrm{df}_1=K-1$ and $\mathrm{df}_2=(K-1)(N-1)$. Thus, $N=20$ and $K=18$ give $\mathrm{df}_1=17$ and $\mathrm{df}_2=323$. The significance level is set to 0.05.
+
+\begin{table*}[!htb]
+    \centering
+    \caption{Friedman test results with the Iman--Davenport correction and Nemenyi CDs over the 20 datasets at the 0.05 significance level.}
+    \label{tab:friedman_selected}
+    {\footnotesize
+    \resizebox{0.9\textwidth}{!}{
+    \begin{tabular}{ccccccccc}
+        \toprule[1.25pt]
+        \textbf{Metrics}
+        & \textbf{\# Datasets}
+        & \textbf{\# Methods}
+        & \textbf{$\mathrm{df}_1$}
+        & \textbf{$\mathrm{df}_2$}
+        & \textbf{Iman--Davenport $F$}
+        & \textbf{Critical $F$}
+        & \textbf{$p$-values}
+        & \textbf{$\mathrm{CD}_{0.05}$} \\
+        \midrule
+        AUC & 20 & 18 & 17 & 323 & 8.0816 & 1.6545 & $5.6299\times10^{-17}$ & 5.8901 \\
+        AP & 20 & 18 & 17 & 323 & 3.7843 & 1.6545 & $1.0501\times10^{-6}$ & 5.8901 \\
+        F1-score & 20 & 18 & 17 & 323 & 2.1164 & 1.6545 & 0.0064 & 5.8901 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table*}
+
+As shown in Table~\ref{tab:friedman_selected}, the Iman--Davenport statistics for AUC, AP, and F1-score are 8.0816, 3.7843, and 2.1164, respectively, all exceeding the critical value of 1.6545. Their corresponding $p$-values are also below 0.05. The null hypothesis of equivalent performance is therefore rejected for all three metrics. The Nemenyi test subsequently compares the average ranks using $\mathrm{CD}_{0.05}=5.8901$.
+
+\begin{figure}[!htb]
+    \centering
+    \subfigure[AUC]{\includegraphics[width=0.32\textwidth]{nemenyi_auc.pdf}}
+    \subfigure[AP]{\includegraphics[width=0.32\textwidth]{nemenyi_ap.pdf}}
+    \subfigure[F1-score]{\includegraphics[width=0.32\textwidth]{nemenyi_f1.pdf}}
+    \caption{Nemenyi test results for AUC, AP, and F1-score at the 0.05 significance level.}
+    \label{fig:nemenyi_auc}
+\end{figure}
+
+Fig.~\ref{fig:nemenyi_auc} shows that DFAOD obtains the second-best average rank among all 18 methods under AUC, AP, and F1-score. More specifically, DFAOD achieves the best average rank among the five closely related methods under all three metrics: its average ranks are 6.675, 6.575, and 6.775 for AUC, AP, and F1-score, respectively, compared with 7.300, 8.075, and 8.625 for the best-ranked related method under the corresponding metric. The rank differences between DFAOD and these methods do not exceed the CD, characterizing DFAOD as consistently competitive with the strongest fuzzy-rough and granular-ball detectors rather than uniformly superior.
+
+We further conduct two-sided Wilcoxon signed-rank tests between DFAOD and five closely related methods, namely FRGOD, GBFRD, GBNOD, NGOD, and GFDM. The tests use paired results over the 20 datasets, and the five comparisons within each metric are adjusted using the Holm procedure at the 0.05 significance level.
+
+\begin{table}[!htb]
+    \centering
+    \caption{Two-sided Wilcoxon signed-rank test results for DFAOD against the closely related methods. Holm correction is applied to the five comparisons within each metric at the 0.05 significance level. Wins, ties, and losses are counted from the perspective of DFAOD.}
+    \label{tab:wilcoxon_holm}
+    {
+    \resizebox{0.7\linewidth}{!}{
+    \begin{tabular}{ccccc}
+        \toprule[1.25pt]
+        \textbf{Metrics} & \textbf{Baselines} & \textbf{Wins/Ties/Losses} & \textbf{Raw $p$-values} & \textbf{Holm-adjusted $p$-values} \\
+        \midrule
+        \multirow{5}{*}{AUC}
+        & FRGOD & 9/2/9 & 0.4204 & 0.4843 \\
+        & GBFRD & 10/0/10 & 0.2043 & 0.4843 \\
+        & GBNOD & 15/0/5 & 0.0043 & 0.0214 \\
+        & NGOD & 12/0/8 & 0.1614 & 0.4843 \\
+        & GFDM & 16/1/3 & 0.0141 & 0.0564 \\
+        \midrule
+        \multirow{5}{*}{AP}
+        & FRGOD & 11/1/8 & 0.3759 & 0.3759 \\
+        & GBFRD & 14/0/6 & 0.0349 & 0.1395 \\
+        & GBNOD & 15/1/4 & 0.0141 & 0.0703 \\
+        & NGOD & 12/1/7 & 0.0612 & 0.1599 \\
+        & GFDM & 14/1/5 & 0.0533 & 0.1599 \\
+        \midrule
+        \multirow{5}{*}{F1-score}
+        & FRGOD & 10/5/5 & 0.1556 & 0.3358 \\
+        & GBFRD & 12/5/3 & 0.0534 & 0.2137 \\
+        & GBNOD & 13/5/2 & 0.0064 & 0.0319 \\
+        & NGOD & 12/4/4 & 0.1477 & 0.3358 \\
+        & GFDM & 14/2/4 & 0.1119 & 0.3358 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table}
+
+As reported in Table~\ref{tab:wilcoxon_holm}, the statistically significant paired comparisons favor DFAOD, {whereas the remaining paired tests reveal no statistically significant differences at the 0.05 significance level.} Together with the average-rank results, these findings show that DFAOD remains competitive with the strongest granular-ball methods across the three evaluation metrics.
+
+\subsection{Hyperparameter sensitivity analysis}
+{We vary $\delta$ in Eq.~\eqref{eq_GB_relation} while keeping the granular-ball partition fixed for each dataset. Table~\ref{tab_dfaod_complexity} shows that each benchmark dataset yields at least 31 granular-balls. For center coordinates in $[0,1]$, the sample standard deviation satisfies $\max_{c\in C}\operatorname{std}(c)\le\tfrac{1}{2}\sqrt{g/(g-1)}\le\tfrac{1}{2}\sqrt{31/30}\approx0.5083$. Thus, $0.6$ is the first multiple of $0.1$ above this bound. We evaluate $\delta$ from $0.6$ to $2.0$ in steps of $0.1$ to ensure reflexivity throughout the sensitivity analysis.}
+
+\begin{figure}[!htb]
+	\centering
+	\subfigure[Datasets 1--10]{
+		\includegraphics[width=0.45\linewidth]{parameter_auc_1.pdf}}
+	\hspace{0in}
+	\subfigure[Datasets 11--20]{
+		\includegraphics[width=0.45\linewidth]{parameter_auc_2.pdf}}
+	\caption{Sensitivity analysis of $\delta$ on AUC values of DFAOD across all 20 datasets.}
+	\label{fig_auc_parameter}
+\end{figure}
+
+{Fig.~\ref{fig_auc_parameter} shows the AUC sensitivity curves for the 20 datasets. Increasing $\delta$ lowers the cutoff for attributes with nonconstant center coordinates, allowing the distance-based relation to retain additional pairwise similarities. Across the evaluated grid, the mean AUC ranges from $0.8117$ to $0.8153$. At $\delta=1.8$, $1.9$, and $2.0$, the mean AUC is $0.8153$ to four decimal places. We therefore recommend $\delta\in[1.8,2.0]$ and use $\delta=1.8$ as the default.}
+
+We further investigate the attribute-wise aggregation operator after the {distance-based and distribution-aware relations} have been fused within each attribute. Specifically, Max, Min, and Multiply are compared for aggregating the per-attribute fused relations, while the relation-source fusion remains fixed to Max. This analysis is placed here because it concerns the practical selection of the attribute-wise aggregation strategy, rather than the contribution of an individual model component.
+
+\begin{figure*}[!htb]
+    \centering
+    \includegraphics[width=0.65\linewidth]{DFAOD_AUC_fusion.pdf}
+    \caption{AUC results of DFAOD with different attribute-wise aggregation operators on the 20 datasets.}
+    \label{fig_attribute_aggregation_auc}
+\end{figure*}
+
+As shown in Fig.~\ref{fig_attribute_aggregation_auc}, the three operators exhibit similar overall trends while responding differently to the attribute structure of individual datasets. Min obtains the highest average AUC of 0.8153, compared with 0.8127 for Max and 0.8119 for Multiply. From the perspective of fuzzy relation modeling, Min implements an attribute-wise fuzzy conjunction, retaining a high aggregated relation only when the per-attribute relations jointly support it. Its AUC performance and relational semantics jointly support its use as the default attribute-wise aggregation operator in DFAOD.
+
+
+
+
+\subsection{Ablation analysis}
+We conduct component-level ablation experiments to isolate the contributions of the two relation sources, {the LRM-derived relation structure}, the weighting mechanism, the granular-ball representation, and the relation-source fusion rule. AP is reported because it emphasizes the ranking of the minority outlier class under class imbalance. All variants use the same preprocessing and fixed experimental settings as DFAOD. Except for the sample-level variant without granular-balls, they also use the same granular-ball partition. The attribute-wise aggregation operator is fixed to Min throughout this experiment so that the relation-source fusion studied here is not conflated with the Max, Min, and Multiply attribute-wise aggregation operators analyzed in the hyperparameter sensitivity analysis.
+
+\begin{table*}[!htb]
+    \centering
+    \caption{AP results of DFAOD and its ablation variants on 20 datasets. Dist. and LRM denote the distance-only and LRM-only variants, respectively; Rand. denotes Randomized LRM; w/o W and w/o GB denote the variants without weighting and without granular-balls, respectively. Mean, Min, and Multiply denote the relation-source fusion rules, while DFAOD uses Max. The Randomized LRM results are averaged over five runs. The best results are highlighted in \textbf{bold}.}
+    \label{tab_ablation_ap}
+    {\scriptsize
+    % \setlength{\tabcolsep}{3.5pt}
+    \resizebox{0.7\textwidth}{!}{
+    \begin{tabular}{cccccccccc}
+        \toprule[1.25pt]
+        \textbf{Datasets} & \textbf{DFAOD} & \textbf{Dist.} & \textbf{LRM} & \textbf{Rand.} & \textbf{w/o W} & \textbf{w/o GB} & \textbf{Mean} & \textbf{Min} & \textbf{Multiply} \\
+        \midrule
+        Chess & 0.285 & 0.283 & 0.065 & 0.275 & 0.285 & \textbf{0.320} & 0.253 & 0.065 & 0.066 \\
+        Monk1 & \textbf{0.742} & \textbf{0.742} & 0.051 & 0.581 & 0.711 & 0.597 & 0.348 & 0.051 & 0.051 \\
+        Vote & \textbf{0.928} & 0.901 & 0.848 & 0.738 & \textbf{0.928} & 0.837 & 0.918 & 0.845 & 0.803 \\
+        Card & \textbf{0.670} & 0.645 & 0.230 & 0.623 & 0.392 & 0.579 & 0.649 & 0.313 & 0.306 \\
+        Ecoli & \textbf{0.751} & 0.614 & 0.022 & 0.583 & 0.518 & 0.654 & 0.669 & 0.021 & 0.021 \\
+        Glass & 0.072 & 0.072 & \textbf{0.251} & 0.073 & 0.074 & 0.083 & 0.118 & 0.230 & 0.243 \\
+        Iono & 0.945 & \textbf{0.983} & 0.939 & 0.852 & 0.744 & 0.939 & 0.953 & 0.954 & 0.909 \\
+        Musk & \textbf{1.000} & 0.191 & 0.087 & 0.148 & 0.984 & 0.545 & 0.479 & 0.066 & 0.117 \\
+        Pend & 0.169 & 0.168 & 0.029 & 0.113 & 0.136 & \textbf{0.178} & 0.127 & 0.044 & 0.049 \\
+        Sate & 0.732 & 0.592 & 0.683 & 0.599 & 0.565 & \textbf{0.742} & 0.716 & 0.693 & 0.686 \\
+        Spam & \textbf{0.044} & 0.040 & 0.012 & 0.040 & 0.016 & 0.043 & 0.043 & 0.012 & 0.012 \\
+        Thyr1 & 0.209 & 0.215 & 0.288 & 0.234 & 0.299 & 0.178 & \textbf{0.415} & 0.326 & 0.339 \\
+        Vert & 0.162 & 0.104 & 0.196 & 0.106 & \textbf{0.198} & 0.116 & 0.188 & 0.195 & 0.195 \\
+        Wave & \textbf{0.064} & 0.046 & 0.043 & 0.045 & 0.052 & 0.062 & 0.051 & 0.044 & 0.047 \\
+        Wbc & 0.952 & \textbf{0.966} & 0.043 & 0.961 & 0.798 & 0.924 & 0.385 & 0.043 & 0.043 \\
+        Wpbc & 0.216 & 0.221 & 0.203 & 0.226 & 0.213 & \textbf{0.230} & 0.201 & 0.201 & 0.201 \\
+        Ann & 0.227 & \textbf{0.235} & 0.059 & 0.213 & 0.116 & 0.100 & 0.171 & 0.064 & 0.062 \\
+        Band & 0.241 & \textbf{0.257} & 0.160 & 0.196 & 0.207 & 0.238 & 0.224 & 0.169 & 0.174 \\
+        Sick & 0.031 & 0.032 & 0.007 & 0.032 & \textbf{0.034} & 0.032 & 0.031 & 0.007 & 0.007 \\
+        Thyr2 & 0.012 & 0.012 & 0.007 & \textbf{0.013} & 0.011 & 0.011 & 0.011 & 0.007 & 0.007 \\
+        \midrule
+        \textbf{Average} & \textbf{0.423} & 0.366 & 0.211 & 0.332 & 0.364 & 0.370 & 0.347 & 0.218 & 0.217 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table*}
+
+Specifically, Dist. retains only $R_c^Q$, whereas LRM retains only $R_c^L$ and sets its diagonal elements to one before fuzzy information granulation. Rand. simultaneously permutes the rows and columns of $R_c^L$, preserving its values and symmetry while disrupting {the correspondence between the center-magnitude relation and granular-ball identities}; it is then fused with $R_c^Q$ by Max. The w/o W variant sets every $W_c(Q_i)$ to one, and w/o GB applies the same relation construction directly to samples. Finally, Mean, Min, and Multiply replace the Max relation-source fusion in DFAOD with $(R_c^Q+R_c^L)/2$, $\min\{R_c^Q,R_c^L\}$, and $R_c^Q R_c^L$, respectively. For these three alternative fusion variants, the diagonal elements of the resulting relations are set to one to ensure reflexivity, so that each variant provides a fuzzy similarity relation suitable for the subsequent fuzzy information granulation and approximation operations. This treatment also makes the comparison focus on the off-diagonal evidence-combination behavior of the different fusion rules.
+
+{Table~\ref{tab_ablation_ap} shows that DFAOD obtains the highest average AP of 0.423, compared with 0.366 for Dist. and 0.211 for LRM. The result of Dist. confirms that the granular-ball distance relation provides the principal geometric basis of the model, whereas the low average AP of 0.211 obtained by LRM alone shows that the magnitude-dependent center-product relation $R_c^L$ cannot generally replace distance-based proximity across diverse datasets, even though it performs well on individual datasets such as Glass, Thyr1, and Vert; overall, it serves best as an auxiliary relation fused with $R_c^Q$.} Rand. achieves an average AP of 0.332, which is lower than both DFAOD and Dist. Therefore, the improvement of DFAOD is not produced merely by adding a second heterogeneous relation matrix: it depends on the {global positional context captured by $R_c^L$ for the corresponding granular-ball centers}. The average AP decreases from 0.423 to 0.364 after removing $W_c(Q_i)$, supporting the role of cardinality-aware weighting. The sample-level w/o GB variant obtains 0.370, while DFAOD obtains 0.423, showing that the granular-ball representation contributes to the effectiveness of the {dual-relation framework}.
+
+At the relation-source fusion level, Max yields an average AP of 0.423, compared with 0.347, 0.218, and 0.217 for Mean, Min, and Multiply, respectively. The diagonal elements of the three alternative variants are set to one, whereas Max is inherently reflexive because $R_c^Q(Q_i,Q_i)=1$. The comparison therefore isolates their off-diagonal evidence-combination behavior rather than the effect of reflexivity. Max acts as a fuzzy union that retains a strong relation supported by either {pairwise geometric proximity or global positional context}; the results support its use for combining these complementary relation sources. {In particular, Mean, Min, and Multiply can allow small $R_c^L$ values in low-magnitude regions to attenuate or suppress valid distance similarities in $R_c^Q$, which offers a plausible explanation for their lower average AP.} Moreover, Max directly yields a reflexive fused relation without diagonal correction, making the resulting relation suitable for inducing fuzzy information granules and computing the subsequent fuzzy lower and upper approximations. This experiment is distinct from the attribute-wise aggregation analysis, which combines the already fused per-attribute relations.
+
+{Because Musk accounts for a substantial share of the cumulative AP gain of DFAOD over Dist., contributing 0.809 out of the total 1.134 difference across the 20 datasets, we further conduct two-sided exact Wilcoxon signed-rank tests with Holm correction on AP comparing DFAOD against all eight ablation variants, both on all 20 datasets and on the 19 datasets excluding Musk. The results are reported in Table~\ref{tab_ablation_wilcoxon}.}
+
+\begin{table}[!htb]
+    \centering
+    {
+    \caption{{Two-sided exact Wilcoxon signed-rank test results on AP for DFAOD against all eight ablation variants on all 20 datasets and on the 19 datasets excluding Musk. Mean AP is computed for each variant within the corresponding dataset scope. Mean diff. is DFAOD's mean AP minus the variant's mean AP, computed before rounding. Holm correction is applied to the eight comparisons within each dataset scope at the 0.05 significance level. Wins, ties, and losses are counted from the perspective of DFAOD.}}
+    \label{tab_ablation_wilcoxon}
+    {\scriptsize
+    \resizebox{0.88\linewidth}{!}{
+    \begin{tabular}{ccccccc}
+        \toprule[1.25pt]
+        \textbf{Dataset scopes} & \textbf{Variants} & \textbf{Mean AP} & \textbf{Mean diff.} & \textbf{Wins/Ties/Losses} & \textbf{Raw $p$-values} & \textbf{Holm-adjusted $p$-values} \\
+        \midrule
+        \multirow{8}{*}{All 20 datasets}
+        & Dist. & 0.366 & +0.057 & 11/1/8 & 0.2413 & 0.2413 \\
+        & LRM & 0.211 & +0.211 & 17/0/3 & 0.0037 & 0.0256 \\
+        & Rand. & 0.332 & +0.090 & 14/0/6 & 0.0023 & 0.0186 \\
+        & w/o W & 0.364 & +0.058 & 15/0/5 & 0.0094 & 0.0377 \\
+        & w/o GB & 0.370 & +0.052 & 14/0/6 & 0.0362 & 0.0799 \\
+        & Mean & 0.347 & +0.075 & 16/0/4 & 0.0266 & 0.0799 \\
+        & Min & 0.218 & +0.205 & 16/0/4 & 0.0056 & 0.0292 \\
+        & Multiply & 0.217 & +0.206 & 17/0/3 & 0.0049 & 0.0292 \\
+        \midrule
+        \multirow{8}{*}{Excluding Musk (19)}
+        & Dist. & 0.375 & +0.017 & 10/1/8 & 0.3927 & 0.3927 \\
+        & LRM & 0.218 & +0.174 & 16/0/3 & 0.0071 & 0.0500 \\
+        & Rand. & 0.342 & +0.050 & 13/0/6 & 0.0046 & 0.0366 \\
+        & w/o W & 0.331 & +0.061 & 14/0/5 & 0.0141 & 0.0567 \\
+        & w/o GB & 0.361 & +0.031 & 13/0/6 & 0.0663 & 0.1481 \\
+        & Mean & 0.341 & +0.052 & 15/0/4 & 0.0494 & 0.1481 \\
+        & Min & 0.226 & +0.167 & 15/0/4 & 0.0108 & 0.0567 \\
+        & Multiply & 0.222 & +0.170 & 16/0/3 & 0.0095 & 0.0567 \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }}
+\end{table}
+
+{Table~\ref{tab_ablation_wilcoxon} provides a nuanced statistical assessment of the ablation variants. Across all 20 datasets, DFAOD significantly outperforms LRM, Rand., w/o W, Min, and Multiply after Holm correction at the 0.05 significance level, and achieves raw $p$-values below 0.05 against w/o GB and Mean. After excluding Musk, DFAOD still significantly outperforms Rand. with a Holm-adjusted $p$-value of 0.0366 and maintains positive mean AP gains over all eight variants. Specifically against Dist., DFAOD obtains a mean AP gain of 0.057 on all 20 datasets with $p=0.2413$ and retains a positive mean AP gain of 0.017 after excluding Musk with $p=0.3927$, supported by clear improvements on Sate, Ecoli, Vert, Vote, Card, and Wave. Because the paired comparison against Dist. does not reach statistical significance at the 0.05 significance level and modest decreases occur on several datasets such as Iono, Wbc, and Band, the empirical contribution of the per-attribute LRM branch over pure distance should be characterized as data-dependent rather than uniform across all data characteristics. This observation aligns with the analysis in Section~4.2: since $R_c^L$ encodes magnitude-dependent global positional context rather than shift-invariant proximity, its benefit depends on how inliers and outliers are distributed across attribute magnitudes.}
+
+We further analyze the role of the attribute-wise aggregation in Definition 9 by varying the number of attributes carrying outlier evidence. The factor $1/|C|$ is common to all samples in a dataset and therefore does not affect their score ranking, whereas $W_c(Q_i)$ adjusts the contribution of each attribute according to the cardinality of its induced fuzzy information granule. To assess this weighting mechanism, we compare the original weighted mean with an unweighted mean that removes $W_c(Q_i)$ and a weighted maximum that retains the strongest attribute response. We construct controlled synthetic datasets containing 950 normal samples and 50 outliers with 20 attributes, where all samples are initially drawn from $\mathcal{N}(\boldsymbol{0},\boldsymbol{I})$. For each outlier, $q\in\{1,2,3,4,5,10,15,20\}$ attributes are independently selected and shifted by either $+4$ or $-4$, followed by min--max normalization. Thus, a smaller $q$ represents a more strongly attribute-localized outlier, while $q=20$ represents a full-dimensional outlier. We set $\delta=2.0$, use Min attribute-wise aggregation, and repeat each setting five times.
+
+\begin{table}[!htb]
+    \centering
+    \caption{AP results (mean $\pm$ standard deviation) under attribute-localized outliers. Here, $q$ denotes the number of attributes in which each outlier is perturbed. The best results are highlighted in \textbf{bold}.}
+    \label{tab_local_attribute_outliers}
+    {
+    \resizebox{0.5\linewidth}{!}{
+    \begin{tabular}{cccc}
+        \toprule[1.25pt]
+        \textbf{$q$} & \textbf{Weighted mean} & \textbf{Unweighted mean} & \textbf{Weighted max} \\
+        \midrule
+        1  & $0.151 \pm 0.039$ & $0.082 \pm 0.020$ & $\mathbf{0.156 \pm 0.046}$ \\
+        2  & $0.322 \pm 0.088$ & $0.137 \pm 0.057$ & $\mathbf{0.352 \pm 0.066}$ \\
+        3  & $0.591 \pm 0.089$ & $0.263 \pm 0.060$ & $\mathbf{0.610 \pm 0.103}$ \\
+        4  & $\mathbf{0.792 \pm 0.059}$ & $0.472 \pm 0.092$ & $0.779 \pm 0.047$ \\
+        5  & $\mathbf{0.902 \pm 0.026}$ & $0.531 \pm 0.115$ & $0.895 \pm 0.027$ \\
+        10 & $\mathbf{0.997 \pm 0.004}$ & $0.865 \pm 0.130$ & $0.996 \pm 0.005$ \\
+        15 & $\mathbf{1.000 \pm 0.000}$ & $0.972 \pm 0.017$ & $\mathbf{1.000 \pm 0.000}$ \\
+        20 & $\mathbf{1.000 \pm 0.000}$ & $0.990 \pm 0.017$ & $\mathbf{1.000 \pm 0.000}$ \\
+        \bottomrule[1.25pt]
+    \end{tabular}}
+    }
+\end{table}
+
+As shown in Table~\ref{tab_local_attribute_outliers}, the AP of all variants generally increases with $q$, confirming that outliers confined to fewer attributes are more difficult to detect. The weighted mean consistently outperforms the unweighted mean for every value of $q$, demonstrating that $W_c(Q_i)$ preserves attribute-localized outlier evidence that would otherwise be diluted by uniform averaging. The weighted maximum is slightly better when $q\leq3$, whereas the weighted mean becomes better for $q=4$, $q=5$, and $q=10$ and reaches the same performance when $q\geq15$. Thus, the weighted mean effectively balances localized evidence from a few attributes with jointly supported evidence as the affected attribute set expands. Nevertheless, the results at $q=1$ and $q=2$ delineate a remaining limitation of the current scoring mechanism: when outlier evidence is confined to a relatively small subset of attributes, attribute-wise averaging can still attenuate its contribution despite cardinality-aware weighting.
+
+
+\section{Conclusions} \label{sec_conclusion}
+In this study, we propose a novel unsupervised outlier detection method, named DFAOD, by integrating the FRS model, GBC, and LRM into a unified framework called the DGFRS model. In DFAOD, granular-balls are used as the fundamental processing units, and {pairwise geometric proximity is integrated with LRM-derived global positional context across each attribute domain} to define a granular-ball fused fuzzy relation.
+Based on this relation, we construct the DGFRS model and introduce corresponding uncertainty measures. Finally, based on the idea of information fusion, outlier scores for granular-balls and individual samples are computed via distribution-aware fuzzy approximation fusion. Extensive experimental results demonstrate the effectiveness of DFAOD. The statistical analyses show that DFAOD attains the best average ranks among the closely related methods, {while the paired tests reveal no statistically significant differences against the strongest granular-ball baselines rather than uniform superiority.}
+
+{Several limitations remain and point to concrete directions for future work. First, under per-attribute instantiation, the LRM branch simplifies to a globally normalized center-magnitude product relation whose empirical benefit is data-dependent; extending the framework to multi-attribute higher-rank or nonlinear reconstruction models, as well as adaptive within-ball refinement for outliers embedded inside large granular-balls, is a promising direction. Second, although granular-ball processing substantially reduces runtime and memory compared with sample-level fuzzy rough detection, the cubic $O(mg^3)$ complexity of fuzzy lower and upper approximations limits single-thread CPU scalability beyond moderate sample sizes (10,000 samples in our experiments). Developing sparse or truncated fuzzy approximations, coarser granular-ball stopping criteria, and parallel or GPU-accelerated implementations will be explored to improve large-scale scalability.}
+Moreover, when outlier evidence is confined to an extremely small subset of attributes in high-dimensional data, attribute-wise aggregation may attenuate this sparse evidence. Although the proposed weighting mechanism alleviates this limitation, adaptive sparse attribute-fusion strategies remain an important direction for future work.
+
+
+\section*{Acknowledgments}
+\begingroup
+\emergencystretch=3em
+This work was supported in part by the National Natural Science Foundation of China (62306196 and 61471250), the Fundamental Research Funds for the Central Universities \mbox{(2026SCUQJTX010)}, the National Key Research and Development Program of China \mbox{(2020YFA0714003)}, and the Sichuan Science and Technology Program~\mbox{(2026NSFSC0783)}.\par
+\endgroup
+
+
+\renewcommand \baselinestretch{0.5} \selectfont
+
+\bibliographystyle{elsarticle-num} %plainnat elsarticle-num elsarticle-harv elsarticle-num-names abbrv
+
+\bibliography{references}
+
+\end{document}
