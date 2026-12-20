@@ -12,7 +12,7 @@ The [manuscript](paper/main.tex) contains the full comparison with 17 other meth
 
 ## Quick start
 
-Use Python 3.10 or later. From the repository root, install the dependencies and run the small Glass benchmark.
+Use Python 3.10 or later. [environment.json](environment.json) records the CPU environment used for repository verification. [requirements.txt](requirements.txt) lists the minimum dependency versions. From the repository root, install the dependencies and run the small Glass benchmark.
 
 ```bash
 python -m pip install -r requirements.txt
@@ -39,13 +39,13 @@ Omit `--dataset` to use the full [dataset list](data/datasets.csv). Large datase
 
 ## Evaluation protocol
 
-The implementation uses a fixed cutoff parameter δ = 1.8 and LRM regularization λ = 0.4 (called `alpha` in the code). It combines relation sources by element-wise maximum and aggregates attributes by element-wise minimum. DFAOD is deterministic for a fixed input order and needs no training split or random seed.
+The runner and evaluation script load the [fixed settings](dfaod_fixed_params.json) through the model package at startup. The implementation uses a fixed cutoff parameter δ = 1.8 and LRM regularization λ = 0.4 (called `alpha` in the code). It combines relation sources by element-wise maximum and aggregates attributes by element-wise minimum. DFAOD is deterministic for a fixed input order and needs no training split or random seed.
 
-The last column of each data CSV is the binary label. A value of 1 denotes an outlier. Labels enter only the evaluation step. F1 uses the highest-scoring ⌈0.10 × n⌉ samples. A stable ascending sort places larger original row indices last among tied scores.
+The last column of each data CSV is the binary label. A value of 1 denotes an outlier. Labels enter only the evaluation step. The `contamination` setting controls the predicted outlier fraction for F1 only. F1 uses the highest-scoring ⌈0.10 × n⌉ samples. A stable ascending sort places larger original row indices last among tied scores.
 
 ## Repository contents
 
-- [data/](data/) contains the 20 preconstructed CSV datasets and their manifest.
+- [data/](data/) contains the 20 preconstructed CSV datasets and their manifest. See the [data guide](data/schemas/README.md) for field definitions, label conventions and SHA-256 verification.
 - [model/](model/) implements granular-ball construction and DFAOD scoring.
 - [results/](results/) contains the three comparison tables at the fixed settings.
 - [notes/](notes/README.md) describes data sources, preprocessing and numerical precision.

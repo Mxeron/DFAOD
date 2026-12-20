@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
 
+from model import DEFAULT_CONTAMINATION
+
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 RUNS = ROOT / "results" / "runs"
@@ -23,7 +25,7 @@ def predict(scores):
     scores = np.asarray(scores).reshape(-1)
     if not scores.size or not np.isfinite(scores).all():
         raise ValueError("Expected a nonempty vector of finite scores")
-    count = max(1, int(np.ceil(0.10 * scores.size)))
+    count = max(1, int(np.ceil(DEFAULT_CONTAMINATION * scores.size)))
     labels = np.zeros(scores.size, dtype=int)
     labels[np.argsort(scores, kind="mergesort")[-count:]] = 1
     return labels

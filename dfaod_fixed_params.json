@@ -1,0 +1,7 @@
+{
+  "delta": 1.8,
+  "alpha": 0.4,
+  "relation_fusion": "max",
+  "attribute_aggregation": "min",
+  "contamination": 0.1
+}

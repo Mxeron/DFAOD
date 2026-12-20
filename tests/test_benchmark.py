@@ -1,4 +1,5 @@
 """Check the default model and the published comparison tables."""
+import hashlib
 import re
 import unittest
 
@@ -11,6 +12,16 @@ from run_unified_benchmark import partition
 
 
 class TestBenchmark(unittest.TestCase):
+    def test_data_checksums(self):
+        lines = (DATA / "schemas" / "checksums.sha256").read_text().splitlines()
+        checked = set()
+        for line in lines:
+            expected, filename = line.split("  ", 1)
+            path = ROOT / filename
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, filename)
+            checked.add(path)
+        self.assertEqual(checked, set(DATA.glob("*.csv")))
+
     def test_boundary_tie(self):
         self.assertEqual(np.flatnonzero(predict(np.ones(11))).tolist(), [9, 10])
 

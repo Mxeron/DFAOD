@@ -2,13 +2,30 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 
 
-DEFAULT_DELTA = 1.8
-DEFAULT_ALPHA = 0.4
-DEFAULT_ATTRIBUTE_FUSION = "min"
+_config = Path(__file__).resolve().parents[1] / "dfaod_fixed_params.json"
+_params = json.loads(_config.read_text(encoding="utf-8"))
+DEFAULT_DELTA = _params["delta"]
+DEFAULT_ALPHA = _params["alpha"]
+DEFAULT_ATTRIBUTE_FUSION = _params["attribute_aggregation"]
+DEFAULT_CONTAMINATION = _params["contamination"]
 DEFAULT_WORK_MEMORY_MB = 512
+
+if _params["relation_fusion"] != "max":
+    raise ValueError("DFAOD supports only 'max' for relation_fusion")
+if DEFAULT_ATTRIBUTE_FUSION not in {"min", "max", "multiply"}:
+    raise ValueError("Unsupported attribute_aggregation")
+for key in ("delta", "alpha", "contamination"):
+    value = _params[key]
+    if type(value) not in (float, int) or not np.isfinite(value) or value <= 0:
+        raise ValueError(f"{key} must be a finite positive number")
+if DEFAULT_CONTAMINATION > 1:
+    raise ValueError("contamination must be at most 1")
 
 
 def _solve_reconstruction(values: np.ndarray, alpha: float) -> np.ndarray:
